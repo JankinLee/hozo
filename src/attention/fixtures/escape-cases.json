@@ -1,0 +1,84 @@
+[
+  {
+    "name": "task",
+    "expected": "task",
+    "request": {
+      "id": "fx-task",
+      "source": "test",
+      "summary": "帮我截图 Langfuse 页面",
+      "class": "signal",
+      "priority": 2,
+      "kind": "task"
+    }
+  },
+  {
+    "name": "decision",
+    "expected": "decision",
+    "request": {
+      "id": "fx-decision",
+      "source": "test",
+      "summary": "是否上线？",
+      "class": "decide",
+      "priority": 1
+    }
+  },
+  {
+    "name": "verification",
+    "expected": "verification",
+    "request": {
+      "id": "fx-verify",
+      "source": "test",
+      "summary": "请你验证这个修复",
+      "class": "decide",
+      "priority": 2,
+      "kind": "decision"
+    }
+  },
+  {
+    "name": "analysis",
+    "expected": "analysis",
+    "request": {
+      "id": "fx-analysis",
+      "source": "test",
+      "summary": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "class": "decide",
+      "priority": 2
+    }
+  },
+  {
+    "name": "status",
+    "expected": "status",
+    "request": {
+      "id": "fx-status",
+      "source": "test",
+      "summary": "每 5 分钟同步状态：进度 50%",
+      "class": "signal",
+      "priority": 2,
+      "kind": "status"
+    }
+  },
+  {
+    "name": "attribution",
+    "expected": "attribution",
+    "request": {
+      "id": "fx-attribution",
+      "source": "test",
+      "summary": "构建失败",
+      "class": "signal",
+      "priority": 2,
+      "kind": "error"
+    }
+  },
+  {
+    "name": "boundary",
+    "expected": "boundary",
+    "request": {
+      "id": "fx-boundary",
+      "source": "test",
+      "summary": "线上迁移",
+      "class": "decide",
+      "priority": 2,
+      "irreversible": true
+    }
+  }
+]

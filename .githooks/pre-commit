@@ -1,0 +1,7 @@
+#!/bin/sh
+# Hozo §7.2 commit hard gate: all recorded gate manifests must still match their fresh verdicts.
+if ! git diff --quiet --no-ext-diff; then
+  echo "pre-commit blocked: unstaged changes exist; commit would use staged blobs not the reviewed worktree" >&2
+  exit 1
+fi
+exec node scripts/acceptance-gate.mjs audit

@@ -1,0 +1,24 @@
+node_modules/
+dist/
+dist-bundle/
+release/
+.env
+.env.*
+!.env.example
+.sessions/
+.memory/
+.usage/
+.cron/
+hozo.config.json
+.traces/
+
+# attention: personal data stays local
+attention/*
+!attention/README.md
+!attention/examples/
+!attention/examples/**
+
+coverage/
+*.log
+.DS_Store
+Thumbs.db

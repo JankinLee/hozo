@@ -1,0 +1,63 @@
+{
+  "name": "hozo",
+  "version": "1.1.0",
+  "description": "A local-first attention manager for deciding what deserves your attention, when, and in what form.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "electron/main.cjs",
+  "type": "module",
+  "bin": {
+    "hozo": "scripts/hozo-entry.cjs"
+  },
+  "scripts": {
+    "start": "tsx src/attention/cli.ts start",
+    "start:legacy": "tsx legacy/harness/index.ts --legacy",
+    "attention": "tsx src/attention/cli.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "bundle:cli": "node scripts/bundle-cli.mjs",
+    "package:portable": "node scripts/package-portable.mjs",
+    "clean:smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-smoke.ps1",
+    "uninstall:smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uninstall-smoke.ps1",
+    "nsis:smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/nsis-smoke.ps1",
+    "nsis:choice": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/nsis-choice-harness.ps1",
+    "package:nsis": "pnpm package:portable && electron-builder --win nsis --x64 --publish never --config electron-builder.yml",
+    "attention:js": "node dist/attention/cli.js",
+    "smoke:bootstrap": "tsx legacy/harness/bootstrap.smoke.ts",
+    "test": "pnpm exec tsc --noEmit -p tsconfig.json && pnpm test:suite",
+    "test:suite": "node --import ./scripts/test-clock.mjs --import tsx --test --test-concurrency=1 src/attention/*.spec.ts src/attention/adapters/*.spec.ts src/attention/integrations/*.spec.ts src/attention/hook-server.spec.ts src/agent/loop-detection.spec.ts src/context/defense.spec.ts src/model.spec.ts src/security/*.spec.ts",
+    "app": "node scripts/app.cjs",
+    "app:smoke": "node scripts/app.cjs --smoke",
+    "init": "tsx src/init.ts",
+    "continue": "tsx legacy/harness/index.ts --continue --legacy",
+    "trace:inspect": "tsx src/trace/inspect.ts",
+    "acceptance:manifest": "node scripts/acceptance-gate.mjs manifest",
+    "acceptance:record": "node scripts/acceptance-gate.mjs record",
+    "acceptance:check": "node scripts/acceptance-gate.mjs check",
+    "acceptance:audit": "node scripts/acceptance-gate.mjs audit"
+  },
+  "dependencies": {
+    "@ai-sdk/deepseek": "1.0.71",
+    "@ai-sdk/openai": "2.0.146",
+    "@hono/node-server": "2.1.13",
+    "@larksuiteoapi/node-sdk": "^1.78.0",
+    "ai": "5.0.301",
+    "croner": "^10.0.1",
+    "dotenv": "16.5.0",
+    "hono": "4.13.27",
+    "turndown": "^7.2.4",
+    "yaml": "^2.9.1",
+    "zod": "4.6.7",
+    "tsx": "4.23.16"
+  },
+  "devDependencies": {
+    "@types/json-schema": "^7.0.15",
+    "@types/node": "22.15.3",
+    "@types/turndown": "^5.0.6",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "0.25.12",
+    "typescript": "5.8.3"
+  }
+}

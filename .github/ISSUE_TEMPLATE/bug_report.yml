@@ -1,0 +1,85 @@
+name: Bug report
+description: Report reproducible incorrect behavior in Hozo.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve Hozo. English and Chinese submissions are welcome.
+
+        Do not include API keys, personal paths, private ledgers, unredacted screenshots, or session transcripts. Report security vulnerabilities privately through SECURITY.md instead of opening an issue.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Package version, release, or commit SHA.
+      placeholder: "1.1.0 / commit SHA"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Core attention flow
+        - Desktop UI
+        - Model / autonomy / memory
+        - DSH, Claude, Codex, AgentOS, or generic sources
+        - Packaging, install, or uninstall
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Windows version, Node.js version, pnpm version, and relevant local service versions.
+      placeholder: "Windows 11; Node.js 22.x; pnpm 12.x"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use synthetic data and provide the smallest reliable reproduction.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence
+      description: Add redacted logs, error messages, or screenshots. Remove secrets and private data first.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: I removed credentials, personal paths, private ledgers, and session transcripts.
+          required: true

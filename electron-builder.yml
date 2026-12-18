@@ -1,0 +1,23 @@
+appId: app.hozo.attention
+productName: Hozo
+directories:
+  app: release/app
+  output: release/nsis
+files:
+  - "**/*"
+asar: false
+npmRebuild: false
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Hozo-${version}-setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  include: build/installer.nsh

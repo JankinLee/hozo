@@ -1,0 +1,49 @@
+name: Feature request
+description: Propose a focused problem or capability that fits Hozo's product boundary.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Chinese submissions are welcome. Hozo manages human attention; it is intentionally not a general agent runtime or model router.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user problem exists today, and how are you working around it?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe observable behavior, user control, and the minimum acceptable scope.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Attention, authority, and privacy boundaries
+      description: Explain any source writeback, autonomy, memory, receipt, or local-data implications.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Scope check
+      options:
+        - label: This request preserves explicit user authority and does not assume silent source actions.
+          required: true
