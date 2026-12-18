@@ -38,7 +38,7 @@
     "acceptance:audit": "node scripts/acceptance-gate.mjs audit"
   },
   "dependencies": {
-    "@ai-sdk/deepseek": "1.0.71",
+    "@ai-sdk/deepseek": "3.0.98",
     "@ai-sdk/openai": "2.0.146",
     "@hono/node-server": "2.1.13",
     "@larksuiteoapi/node-sdk": "^1.78.0",
