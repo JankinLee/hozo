@@ -1,10 +1,6 @@
-# Frame & Diff Model v0.1
+# Frame & Diff Model
 
-> 状态：draft 0.1 · 2026-11-23  
-> 目的：在 `docs/RECORD-MODEL.md` 之上定义运行时层——五个 scope、`ActiveFrame` 向量、`FrameDiff` 与 re-anchor。  
-> 关系：`RECORD-MODEL` 定义 Distinction / Decision / Log；本文件定义 Agent 如何消费、评测、重新锚定它们。  
-> 状态说明：ActiveFrame / FrameDiff / 五 scope 是**待运行验证的假设**，不是定论；运行中可增删、可裁剪。  
-> 相关：`docs/RECORD-MODEL.md`、`docs/YUANZHI-RECORD-MAP.md`、`docs/CHRONICLE.md`、`docs/CHARTER.md`、`distinctions/README.md`
+> **设计参考。** 本文件记录早期的运行时层设计：五个 scope、`ActiveFrame` 向量、`FrameDiff` 与 re-anchor。这些是待运行验证的假设，不是当前运行时契约；当前实现以 `src/attention/` 的类型、测试与 [ARCHITECTURE.md](ARCHITECTURE.md) 为准。文中提到的 `distinctions/` 目录与部分内部设计文档未随公开快照发布。
 
 ---
 
@@ -33,7 +29,7 @@ distinctions/<scope>/...
 # self/ task/<task-id>/ user/<user-id>/ runtime/ domain/ method/
 ```
 
-schema 中的 `scope` 可选/派生；若写了，必须与目录一致。布局与规则见 `distinctions/README.md`。
+schema 中的 `scope` 可选/派生；若写了，必须与目录一致。布局与规则为早期设计示意，未随公开快照发布。
 
 ### 1.1 定义与归属
 

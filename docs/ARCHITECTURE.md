@@ -1,5 +1,7 @@
 # Architecture of this snapshot
 
+> Hozo is a local-first attention manager. The external world submits attention requests; Hozo maximizes the value of human attention under the user's attention budget. This file maps the implementation — see [ALIGNMENT.md](ALIGNMENT.md) for the short product framing and [ATTENTION-CHARTER.md](ATTENTION-CHARTER.md) for the full model.
+
 ## Code map
 
 | Area | Where | Role |
@@ -29,6 +31,7 @@ The current attention source is about 72 non-test TS files / 15.7k lines. Splitt
 - `Allocation` records disposition (`accept/reject/return/absorb`), release, execution, form, visibility, priority, window, policy reference, authority and reason.
 - A "six-line bridge" explains what is happening, why, who has authority, and what happens by default; the original raw fields are retained and accessible.
 - `surface-state.ts` classifies units into now/focus, glance, upcoming (waiting for window), missed, paused by Hozo, deferred by user, digest, handled, closed or needs-repair. For absorbed outcomes, `visibility=absorbed` means no attention is delivered; wording must not suggest a scheduled delivery.
+- `urgent` is an allocation override rather than a separate channel: deadline-class, irreversible, or near-deadline requests are accepted as `urgent` and may cross a normal window (but never `never`).
 - User actions append events; they never silently rewrite history. Repairs/rejudges append new revisions.
 
 ## Source writeback and receipts

@@ -9,6 +9,8 @@ body:
       value: |
         English and Chinese submissions are welcome. Hozo manages human attention; it is intentionally not a general agent runtime or model router.
 
+        Before proposing, read the repository's docs/ALIGNMENT.md: the external world submits attention requests; Hozo maximizes the value of human attention under the user's attention budget — not request throughput or response speed.
+
   - type: textarea
     id: problem
     attributes:
@@ -22,6 +24,14 @@ body:
     attributes:
       label: Proposed behavior
       description: Describe observable behavior, user control, and the minimum acceptable scope.
+    validations:
+      required: true
+
+  - type: textarea
+    id: attention-value
+    attributes:
+      label: Attention value
+      description: Which dimension does this improve — allocation, transformation, or optimization? What is the expected effect on the value of the user's attention (v) and its cost (c)? Does it change window, urgent, never, or A_attn behavior, rather than only making something faster?
     validations:
       required: true
 
@@ -46,4 +56,6 @@ body:
       label: Scope check
       options:
         - label: This request preserves explicit user authority and does not assume silent source actions.
+          required: true
+        - label: This request respects the attention window / urgent / never boundary and does not treat response speed as the objective.
           required: true

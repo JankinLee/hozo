@@ -1,9 +1,9 @@
 # Hozo 用户指南
 
-> 本指南取代 README 里的用户操作细节；README 保留开发与文档入口。
+> 本指南取代 README 里的用户操作细节；README 保留开发与文档入口。理念速读见 [ALIGNMENT.md](ALIGNMENT.md)，完整产品模型见 [ATTENTION-CHARTER.md](ATTENTION-CHARTER.md)。
 >
 > 适用于 **1.1.0 便携版（Windows x64）**。  
-> Hozo 是注意力管理产品：外部世界提出请求，hozo 在预算下决定什么值得占用你、何时、以什么形式。  
+> Hozo 是注意力管理产品：外部世界负责申请注意力请求，Hozo 负责在注意力预算下最大化人类注意力的价值。
 > 数据本地，无遥测。
 
 ## 0. 10 分钟上手
@@ -41,7 +41,7 @@
 - 删除文件会让应用重建一个 bootstrap 帧（会丢当前内容）。
 - 帧必须 `status: active`、`todo: []`、`never` 与 `windows` 非空。
 - 新首装帧默认 `autonomy.level: 3`（最高）并带默认 `policies`；`actionGrants` 默认空，所以 bounded_act 仍需逐项授权。未声明 autonomy 的旧帧也按默认 3 生效。可随时用 **Settings → Autonomy** 或 `/api/autonomy` 向任一方向直接调级（无逐级限制）；默认校准 hold 会按你的真实动作收紧相关能力。
-- **A_attn 模型门（owner 2026-12-18）：未同时配置可用的真实 Judge 与 Prepare LLM 时，不提供任何 A_attn 能力。** mock / 未配置 / 缺 key（任一阶段）都算未就绪：effective autonomy=0，`prepare_context`、`self_heal`、`reject_pseudo`、`low_risk_decide`、`bounded_act` 全部关闭；不自动吸收/自愈/打回/代决/代行，也不应用确定性窗口/优先级/needs-merge/escape 约束。请求一律 `accept` / `now` / `surfaced` 交你判断（reason `A_attn unavailable: judge/prepare not configured`，无 autonomy 审计），并且**绕过交付窗口/静默/优先级/预算**：即使 `windows=[]` 或当前在窗口外，也直接进入 **当前窗 · 现在（focus）**，不再落到等窗口/错过窗口；未就绪时手工 `prepare`/`disclose`、`/api/disclose`、CLI `judge` 与启动 repair 也拒绝或跳过。`/api/autonomy` 与 `/api/status` 的 `modelReadiness { judge, prepare, ready }` 暴露各阶段状态，Settings → Autonomy 显示「A_attn 未启用」原因且所有能力/逐项动作授权为未生效（仍可撤销授权/调配置等级）。
+- **A_attn 模型门：未同时配置可用的真实 Judge 与 Prepare LLM 时，不提供任何 A_attn 能力。** mock / 未配置 / 缺 key（任一阶段）都算未就绪：effective autonomy=0，`prepare_context`、`self_heal`、`reject_pseudo`、`low_risk_decide`、`bounded_act` 全部关闭；不自动吸收/自愈/打回/代决/代行，也不应用确定性窗口/优先级/needs-merge/escape 约束。请求一律 `accept` / `now` / `surfaced` 交你判断（reason `A_attn unavailable: judge/prepare not configured`，无 autonomy 审计），并且**绕过交付窗口/静默/优先级/预算**：即使 `windows=[]` 或当前在窗口外，也直接进入 **当前窗 · 现在（focus）**，不再落到等窗口/错过窗口；未就绪时手工 `prepare`/`disclose`、`/api/disclose`、CLI `judge` 与启动 repair 也拒绝或跳过。`/api/autonomy` 与 `/api/status` 的 `modelReadiness { judge, prepare, ready }` 暴露各阶段状态，Settings → Autonomy 显示「A_attn 未启用」原因且所有能力/逐项动作授权为未生效（仍可撤销授权/调配置等级）。
 
 ## 3. 源：请求从哪来
 
@@ -100,7 +100,7 @@
 
 **来源原文/路由依据**：每张卡 / 每一行的详情折叠里保留来源原文（request.summary，含原始 JSON）、六行桥（路由依据）以及原始字段 JSON（source sourceId receivedAt class priority kind deadline irreversible provenance evidenceRefs rootCause scope oracle grounds）。
 
-**六行桥第 5 行怎么读（R12）**：标签是 **【落账】** ——它是 ledger 里已记录的 allocation，不是对未来的“默认”承诺。字段含义：
+**六行桥第 5 行怎么读**：标签是 **【落账】** ——它是 ledger 里已记录的 allocation，不是对未来的“默认”承诺。字段含义：
 
 - `处置=disposition`：hozo 对请求做了什么（accept / reject / return / absorb）。
 - `放行=release`：给请求方的信号（self_heal / wait / n/a），**不是授权能力**；outcome 被 `low_risk_decide` 自动吸收时 `release=n/a`（没有信号，只是记账）；旧版记录里残留的 `release=self_heal` 会显示为 `n/a（旧记录字段 self_heal，非授权能力）`。
@@ -122,13 +122,13 @@
 
 | 分组 | 派生条件（实现） | 它是什么 | Charter 对应 |
 |---|---|---|---|
-| **当前窗 · 重点（接下来）** | accept + ds.due 且非 glance（now / urgent / resurfaced）；pulledNow 仅在它晚于最后一次 defer 时覆盖 deferred | 现在需要你注意力处理的卡（最多 3 张） | §14.2 level 0 present；§3.5 六行桥 |
+| **当前窗 · 重点（接下来）** | accept + ds.due 且非 glance（now / urgent / resurfaced）；pulledNow 仅在它晚于最后一次 defer 时覆盖 deferred | 现在需要你注意力处理的卡（最多 3 张） | §11.2 level 0 present；§3.5 六行桥 |
 | **当前窗 · 速览** | accept + due + glance（batch） | 当前窗口的轻量速览 | §3.5 batch/glance |
-| **等窗口** | accept；无 closed terminal；ds.kind=scheduled（未到窗口） | Hozo 已接受，到窗口时会自己出现；可 Pull now。没有具体窗口时不假装已排期。 | §用户 Now 权、window |
+| **等窗口** | accept；无 closed terminal；ds.kind=scheduled（未到窗口） | Hozo 已接受，到窗口时会自己出现；可 Pull now。没有具体窗口时不假装已排期。 | §12.3 用户 Now 权、window |
 | **错过窗口** | accept；无 closed terminal；ds.kind=missed，或曾展示过（delivered/surfaced）且窗口已不再 due | 窗口已过仍未处理；曾否到达只是徽标，不另分组。可 Pull now。 | window / delivery 证据 |
 | **Hozo 暂缓** | accept；无 closed terminal；terminal≠deferred；ds.kind=deferred（form=defer 且没有用户 defer 事件） | Hozo 按静默时段 / 低于优先级门槛 / 额度等先压后；没有窗口承诺，不会自动回来。可 Resurface。 | §3 延迟 / resurface |
 | **你延后的** | accept；terminal=deferred，且最后一次 defer 之后没有更晚的 pulledNow / resurface | 你主动延后；可 Resurface。晚于 Pull now 的 Defer 仍会回到这里（按 ledger 顺序）。 | §3 resurface |
-| **只读摘要** | 非 accept + visibility=listed | 知道就好，不占当前窗；**不是“已排除/已完结”**；可 Pull now。 | 交付面关系（2026-12-14） |
+| **只读摘要** | 非 accept + visibility=listed | 知道就好，不占当前窗；**不是“已排除/已完结”**；可 Pull now。 | 交付面关系 |
 | **Hozo 已办** | 非 accept + visibility=absorbed + 授权或 Frame.never 硬边界；或 a_attn resolution succeeded + authorization.allowed | Hozo 已吸收 / 打回 / 拒绝 / 代决 / 代行的只读记录与回执。 | absorb+absorbed → 处理记录 |
 | **已结束** | terminal ignored / resolved / delivered，或旧的无授权 absorb+absorbed | 已忽略 / 你已处理 / 历史记录；只读。 | terminal state |
 | **待检查** | 缺 allocation / request / cut、未知枚举、非法 windowDate、非 accept surfaced 等 | 不猜归哪类，也不自动动作；通常是诊断问题。 | 完整性门 |
@@ -144,7 +144,7 @@
 | **Defer / 延后** | 写 defer 事件 → 进入「你延后的」；之后可 Resurface。 | `defer` | 延迟/债 |
 | **Trace / 追踪** | 只读查看事件链（received→judge→allocation→distinction→surfaced→delivery/action），不改状态。 | 无 | trace / cut |
 | **Regret / 遗憾（已退役）** | 不再让你填 regret 枚举。实际动作（pull-now、显式 unpull、defer、edit）由 `GET /api/learning` 推断为 regret 候选并归因；确认候选后可建立 optimization baseline 并 verify delta。 | 推断候选只读；确认后的优化记录 | §3.3 后悔标签归因（cut_I/J/H/window/form） |
-| **Pull now / 现在处理** | 对 等窗口 / 错过窗口 / 只读摘要 等任意未处理请求，生成新 human allocation revision + `pulledNow`，立刻拉到现在（原记录保留）。 | `allocation`（revision+1）+ `distinction` | 用户 Now 权，2026-12-14 |
+| **Pull now / 现在处理** | 对 等窗口 / 错过窗口 / 只读摘要 等任意未处理请求，生成新 human allocation revision + `pulledNow`，立刻拉到现在（原记录保留）。 | `allocation`（revision+1）+ `distinction` | 用户 Now 权 |
 | **Undo pull / 撤销拉取** | 追加一个 human revision 恢复拉取前状态。 | `allocation` + `distinction` | Now 权可撤销 |
 | **Resurface / 重新浮现** | 将 Hozo 暂缓 / 你延后的 / 已延后项重新打开，回到可处理面。 | `resurface` | resurface |
 | **来源原文/路由依据** | 展开该请求的来源原文 + 六行桥 + source / sourceId / receivedAt / class / priority / deadline / evidenceRefs / grounds 等原字段；不改变状态。 | 无 | source 覆盖 / 可追溯 |
@@ -169,7 +169,7 @@
 - 普通 `form=now` 只在当前有激活的 **deep/medium** window 时 due（glance 不算）；没有活跃 window 时进入 等窗口（可 Pull now 立即处理）。只有 urgent 可以越过普通 window；now 也会记录 windowDate，过期未处理的 now 显示 错过窗口。新的 window 排期会记下 `windowDate`；过期未处理的 batch 变 `错过窗口`（可 Pull now），不再静默等到下一周。曾放到你面前（windowArrival）只是徽标，不再单独组成一个桶。
 - `allocation.reserve`：exception / monitor 不能吃掉 investment 保底的 deep / glance；投资桶未满足时，低优先级 signal 可进入 batch。
 - **域**：`frames/<domain>.md`；应用 **Domain** 面板或 CLI `pnpm attention domain list` / `domain use <id>` 切换；daemon 下一次请求 / tick 用新帧。
-- v0.1 只切帧与预算；sources 与 ledger 跨域共享，自动推断后置。
+- 当前只切帧与预算；sources 与 ledger 跨域共享，自动推断后置。
 
 ## 6. 数据与隐私
 
@@ -205,7 +205,7 @@ workspace/             # state / outbox / 诊断截图
 | 想展开信号 | signal 类 `batch` 请求先给 `signal_line`；`pnpm attention disclose --id <id> --level summary` 展开摘要，`--level detail` 再展开细节 |
 | 想重置 | 重命名 `%USERPROFILE%\.hozo\attention`；应用会重建 bootstrap 帧 |
 
-## 8. 已知限制（v0.1）
+## 8. 已知限制
 
 - L2 动作仍是 dry-run：propose + confirm，不真正外发。
 - 飞书 live 未接。
@@ -218,13 +218,13 @@ workspace/             # state / outbox / 诊断截图
 - 通知依赖 Windows 通知权限；Start at login 默认关闭，需在托盘菜单勾选。
 - 无自动更新。
 - 真实源回写（DSH 审批 / DSH 提问 / Claude PermissionRequest 的允许-拒绝）由 `pnpm attention start` 或已安装应用提供：两者共享同一 daemon 的 hook server、待决 broker 与 UI。旧 CLI 入口 `pnpm attention serve`（仅 hook）与独立 `pnpm attention ui` 不共享 broker，不能回答这些待决项，host 会回退到自身原生 UI；需要真实回写请用 `start` / 应用。
-- DSH 回复（R14，`replies:true`）：Hozo ledger 的 `dsh_reply` 事件是持久 outbox；DSH host plugin 轮询 `GET /hook/dsh/replies/next`（bearer），调公开 `ctx.sessionController.prompt`，再 `POST /hook/dsh/replies/ack`。`accepted` 只是 DSH inbox 接受，**不是完成**；只有关联 `turn/end`（`reply_request_ids` 含该 requestId）且 `reason.kind==='completed'` 才记 `completed`；`blocked/aborted/error` 等为 `failed`；submitted 超 120s 为 `timeout`/`ack_timeout`，accepted 超 30min 为 `timeout`/`completion_timeout`（UI「未确认」）。**只有 ack_timeout 与发前 failed 可用同一 replyId=requestId 重试**；completion_timeout 表示 DSH 已接受，同 id 重试会被 DSH 的 hasPromptRequest 去重而不会重跑，服务端拒绝且 UI 提示到 DSH 查看。同文本在提交中重复点击幂等；同 replyId 改文本 409。插件冷 session 拿不到 header 时 fail-closed（ack `session_unverified`，不 prompt）；turn_end POST 失败会带同一 `reply_request_ids` 重试；daemon 在 ingest 抛错时仍于 finally 记 reply outcome，spool 重放也幂等。DSH 非 focus 行（glance/等窗口/错过/暂缓/你延后的/只读摘要）也有折叠「处理 / 回复 DSH」详情入口；handled/closed/needsRepair 仍只读。`attention serve` 不支持回复（hook.json 无 reply URL），`attention ui` 单独也不轮询。
-- Claude CLI 回复（R16）：Claude Stop 卡可在 Hozo 内回复；daemon spawn 已安装 claude.exe `--resume <uuid> -p --output-format stream-json --verbose --permission-mode manual --permission-prompts none`，回复写 stdin，续同一会话（校验 init/result session_id===目标）。发送前用 `claude agents --json` 检查：会话还开在终端/后台时拒绝（先在 Claude 退出，或用 background `claude stop`，再点重试）。状态 `submitting → running → succeeded | failed | unconfirmed`；Claude 无上游幂等键，超时/重启/EOF 都只是未确认且不会自动重发；仅发前失败可用同一 replyId 显式重试。只有带有效 UUID + cwd 的 Claude Stop（及 transcript end_turn）可回复，SubagentStop/PermissionRequest 等不可。`attention serve` / 独立 `ui` 不运行 runner。 所有可见行（focus 卡；glance/upcoming/missed/paused/deferred/digest/handled/closed/needsRepair）中可回复的 Claude Stop / DSH turn_end 都提供折叠的「处理 / 回复 Claude」/ DSH 回复 details，包括 `handled` 里 Hozo 自动吸收的 Stop（普通已办/closed/repair 行不受影响）；旧 Stop 行会标「旧卡（续到当前会话）」，提醒发送会作用于该会话当前状态；同一 turn 的 transcript alias 合并后不会把最新 Stop 误标旧卡。独立 `ui` 无 runner 时不显示回复/重试按钮，只显示不可用说明。需要 Claude Code ≥ 2.1.259。
+- DSH 回复（`replies:true`）：Hozo ledger 的 `dsh_reply` 事件是持久 outbox；DSH host plugin 轮询 `GET /hook/dsh/replies/next`（bearer），调公开 `ctx.sessionController.prompt`，再 `POST /hook/dsh/replies/ack`。`accepted` 只是 DSH inbox 接受，**不是完成**；只有关联 `turn/end`（`reply_request_ids` 含该 requestId）且 `reason.kind==='completed'` 才记 `completed`；`blocked/aborted/error` 等为 `failed`；submitted 超 120s 为 `timeout`/`ack_timeout`，accepted 超 30min 为 `timeout`/`completion_timeout`（UI「未确认」）。**只有 ack_timeout 与发前 failed 可用同一 replyId=requestId 重试**；completion_timeout 表示 DSH 已接受，同 id 重试会被 DSH 的 hasPromptRequest 去重而不会重跑，服务端拒绝且 UI 提示到 DSH 查看。同文本在提交中重复点击幂等；同 replyId 改文本 409。插件冷 session 拿不到 header 时 fail-closed（ack `session_unverified`，不 prompt）；turn_end POST 失败会带同一 `reply_request_ids` 重试；daemon 在 ingest 抛错时仍于 finally 记 reply outcome，spool 重放也幂等。DSH 非 focus 行（glance/等窗口/错过/暂缓/你延后的/只读摘要）也有折叠「处理 / 回复 DSH」详情入口；handled/closed/needsRepair 仍只读。`attention serve` 不支持回复（hook.json 无 reply URL），`attention ui` 单独也不轮询。
+- Claude CLI 回复：Claude Stop 卡可在 Hozo 内回复；daemon spawn 已安装 claude.exe `--resume <uuid> -p --output-format stream-json --verbose --permission-mode manual --permission-prompts none`，回复写 stdin，续同一会话（校验 init/result session_id===目标）。发送前用 `claude agents --json` 检查：会话还开在终端/后台时拒绝（先在 Claude 退出，或用 background `claude stop`，再点重试）。状态 `submitting → running → succeeded | failed | unconfirmed`；Claude 无上游幂等键，超时/重启/EOF 都只是未确认且不会自动重发；仅发前失败可用同一 replyId 显式重试。只有带有效 UUID + cwd 的 Claude Stop（及 transcript end_turn）可回复，SubagentStop/PermissionRequest 等不可。`attention serve` / 独立 `ui` 不运行 runner。 所有可见行（focus 卡；glance/upcoming/missed/paused/deferred/digest/handled/closed/needsRepair）中可回复的 Claude Stop / DSH turn_end 都提供折叠的「处理 / 回复 Claude」/ DSH 回复 details，包括 `handled` 里 Hozo 自动吸收的 Stop（普通已办/closed/repair 行不受影响）；旧 Stop 行会标「旧卡（续到当前会话）」，提醒发送会作用于该会话当前状态；同一 turn 的 transcript alias 合并后不会把最新 Stop 误标旧卡。独立 `ui` 无 runner 时不显示回复/重试按钮，只显示不可用说明。需要 Claude Code ≥ 2.1.259。
 - 观测（Phase A）的限制：prepare / transform 的 LLM 尝试现已写入 `attention/workspace/state/stage-spans.jsonl`（usage / cost / traceId / fallback / error；`costKnown:false` 表示 unknown，不冒充 0），但观测页尚未读取或展示它们；路由只有最终 `allocation.reason`，没有逐门槛记录；`usage.jsonl` 没有 stage 标记（不能按 judge/prepare 拆）；ledger 跨域共享，不能按 domain 过滤；没有 CSV 导出与保留策略设置；显示的成本是本地价目表估算，不是供应商账单。judge fallback span 的 tokens/cost/latency 合计失败的 runtime attempt 与 direct 成功；`traceId` 是 direct trace，`runtimeTraceId` / `runtimeStopReason` / `runtimeError` 指失败 attempt（`runtimeInputTokens` / `runtimeOutputTokens` 是其中 runtime 部分）。若失败 attempt 的 usage 不完整（`usageComplete:false`，如 agentLoop 中途抛错、可能有未上报步骤），合计 tokens 只是下界，span 标 `costKnown:false` / `usageIncomplete:true`，不计入 knownCost。
-- judge / prepare / frame-draft 默认经 `agentLoop` + 只读 tools（`frame_context` / `ledger_similar` / `pack_summary`，N3 起加 `memory_recall`）+ context + trace/usage 执行；`attention.runtime=false` 或 `HOZO_ATTENTION_RUNTIME=0` 可显式回退单次 generateText，direct 也传 stage 的 thinking / reasoningEffort。judge / prepare 的 runtime 失败会回退 direct：judge span 记 `fallback=runtime-error`，prepare 写 stage span 的 `fallback=runtime-error`。transform LLM 仅在 `HOZO_ATTENTION_TRANSFORM_LLM=1` 且 `attention.runtime` 开启时运行，失败保留 rule transform 并写 stage span + warn。frame-draft 配置了模型后失败直接报错（不静默回退规则模板）；只有未配置可用 judge/prepare 模型时才返回 rule fallback。UI 暂不展示运行时开关。
-- N3 内化记忆（W1–W3）：默认从 ledger 派生 scope 化记忆，并在 judge/prepare 注入「历史证据，不是事实」的只读 memory block（`memory_recall` 只读工具）；`HOZO_ATTENTION_MEMORY=0` 关闭 recall/injection 与 `memory_recall` 注册。`HOZO_AUTONOMY_CALIBRATION` 默认 `hold`（用 ledger 派生出的用户动作收紧对应 capability hold，只收紧不升级）；显式设 `observe` 只记 would-hold 审计，设 `off` 不计算。
-- N3 W4/W5：普通卡的主按钮是「**收下（仅本地）**」（只写本地 acted，不发送给来源）；可编辑 prepared 文本区（「编辑预备内容」）把 `editedText` 经 `/api/act` 写入 acted（服务端与 latest prepared 比较派生 `edited`）；DSH 问题 resolution 只记无内容 choice；`GET /api/memory` 与 `POST /api/memory/ack|retire`（以及 `pnpm attention memory …`）可查看/确认/退役记忆；`reviewMemory` 生成 scoped learning proposals，`learning list/apply` 与 `/api/learning` 使用统一列表；静态 autonomy evidence 门槛已移除；自主等级默认 3（最高），可向任一方向直接调整（不再限制一次一级）；`actionGrants` 默认空，bounded_act 仍需逐项精确授权。
-- Harness 的 memory 复用 `memory/search` 的 tokenizer / BM25（`similarRequests` 与 N3 `recallForRequest`）；memory store、rag、skills 的加载器尚未接入 attention；security 仅部分复用（secret / roles），hooks / bash-classifier 未接入；context/defense 也未接入 agentLoop。未接能力是明确降级，不冒称完整 harness。
+- judge / prepare / frame-draft 默认经 `agentLoop` + 只读 tools（`frame_context` / `ledger_similar` / `pack_summary`，另含 `memory_recall`）+ context + trace/usage 执行；`attention.runtime=false` 或 `HOZO_ATTENTION_RUNTIME=0` 可显式回退单次 generateText，direct 也传 stage 的 thinking / reasoningEffort。judge / prepare 的 runtime 失败会回退 direct：judge span 记 `fallback=runtime-error`，prepare 写 stage span 的 `fallback=runtime-error`。transform LLM 仅在 `HOZO_ATTENTION_TRANSFORM_LLM=1` 且 `attention.runtime` 开启时运行，失败保留 rule transform 并写 stage span + warn。frame-draft 配置了模型后失败直接报错（不静默回退规则模板）；只有未配置可用 judge/prepare 模型时才返回 rule fallback。UI 暂不展示运行时开关。
+- 内化记忆：默认从 ledger 派生 scope 化记忆，并在 judge/prepare 注入「历史证据，不是事实」的只读 memory block（`memory_recall` 只读工具）；`HOZO_ATTENTION_MEMORY=0` 关闭 recall/injection 与 `memory_recall` 注册。`HOZO_AUTONOMY_CALIBRATION` 默认 `hold`（用 ledger 派生出的用户动作收紧对应 capability hold，只收紧不升级）；显式设 `observe` 只记 would-hold 审计，设 `off` 不计算。
+- 记忆交互：普通卡的主按钮是「**收下（仅本地）**」（只写本地 acted，不发送给来源）；可编辑 prepared 文本区（「编辑预备内容」）把 `editedText` 经 `/api/act` 写入 acted（服务端与 latest prepared 比较派生 `edited`）；DSH 问题 resolution 只记无内容 choice；`GET /api/memory` 与 `POST /api/memory/ack|retire`（以及 `pnpm attention memory …`）可查看/确认/退役记忆；`reviewMemory` 生成 scoped learning proposals，`learning list/apply` 与 `/api/learning` 使用统一列表；静态 autonomy evidence 门槛已移除；自主等级默认 3（最高），可向任一方向直接调整（不再限制一次一级）；`actionGrants` 默认空，bounded_act 仍需逐项精确授权。
+- Harness 的 memory 复用 `memory/search` 的 tokenizer / BM25（`similarRequests` 与 `recallForRequest`）；memory store、rag、skills 的加载器尚未接入 attention；security 仅部分复用（secret / roles），hooks / bash-classifier 未接入；context/defense 也未接入 agentLoop。未接能力是明确降级，不冒称完整 harness。
 - urgent 目前由 deadline 紧急 override 标记（不是请求方自述）；默认开启、可越过普通 window，`never` 永不越过。**Settings → General → Urgent notifications** 可启用/关闭（Enabled）并选通知粒度（Granularity: Count / Detail），持久化在 `state/ui-prefs.json`。普通 due 不发系统通知，只有 urgent due 数增加才发。
 
 ## 9. 开发者入口
@@ -242,4 +242,4 @@ pnpm attention domain list
 pnpm package:portable
 ```
 
-产品定义看 [ATTENTION-CHARTER.md](ATTENTION-CHARTER.md)；实现细节与内部迁移记录不在公开快照中。
+产品定义看 [ATTENTION-CHARTER.md](ATTENTION-CHARTER.md)；一页速读看 [ALIGNMENT.md](ALIGNMENT.md)；实现细节与内部迁移记录不在公开快照中。

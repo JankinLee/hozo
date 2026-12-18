@@ -2,9 +2,9 @@ English | [简体中文](README.zh-CN.md)
 
 # Hozo
 
-> **Hozo is a local-first attention manager.** It decides what deserves your attention, when, and in what form — so you can absorb the noise and keep your attention for what matters.
+> **Hozo is a local-first attention manager.** The external world submits attention requests; Hozo maximizes the value of human attention under your attention budget — deciding what deserves attention, when, and in what form.
 
-Hozo sits between the people/agents/tools that request your attention and your own limited attention. Sources send requests; Hozo reads your **Frame** (goals, boundaries, windows, budget), uses an LLM judge + a prepared context, and records whether each request should be accepted, deferred, pushed back, or absorbed. Important decisions carry context and evidence instead of a raw notification.
+Hozo sits between the people/agents/tools that request your attention and your own limited attention. Sources submit attention requests; Hozo reads your **Frame** (goals, boundaries, windows, budget), uses an LLM judge + a prepared context, and records whether each request should be accepted, deferred, pushed back, or absorbed. Important decisions carry context and evidence instead of a raw notification.
 
 This is an early **public preview** (Windows desktop first). It is not production-hardened, not a general agent framework, and not a model router.
 
@@ -23,6 +23,7 @@ This is an early **public preview** (Windows desktop first). It is not productio
 
 A "what works vs limits" status is in **Known limitations** below. Design notes for contributors:
 
+- [Alignment brief](docs/ALIGNMENT.md) — one-page reading of the core idea and common misreadings
 - [Attention Charter](docs/ATTENTION-CHARTER.md) — product boundary, value model, allocation and six-line bridge
 - [Record model](docs/RECORD-MODEL.md) — Distinction / Decision / Log
 - [Frame & Diff](docs/FRAME-AND-DIFF.md) — runtime Frame concepts and assumptions

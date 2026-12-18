@@ -16,14 +16,14 @@ dsh plugin --profile <profile> add <path-to-this-directory>
 
 The plugin declares `inject = ['sessions']` and uses the public `session/event` feed.
 
-## E1 approval answering (opt-in)
+## Approval answering (opt-in)
 
 Set `"approvals": true` in `~/.dsh/hozo-attention.json` to let Hozo answer DSH `approval/request` prompts (允许一次 / 拒绝). It is off by default; Hozo's hook server is called at `dsh_approval_url` (fallback: `dsh_url` + `/approval`). Requests excluded by `excludeCwd` / `excludeSessionIds` are passed through via `next()`.
 
 
 Note: the answerer registers with `prepend: true` so it runs before DSH Web's `api-remotes` approval listener when `approvals: true`. Without the opt-in it immediately calls `next()`. The server owns the deadline timer and records a timeout as `resolution.status=timeout` with outcome `unavailable`; the caller-supplied `signal` always cancels (never timeout). A client fallback abort 5s after the deadline only guards an unresponsive server.
 
-## E1 user-question answering (opt-in)
+## User-question answering (opt-in)
 
 Set `"questions": true` in `~/.dsh/hozo-attention.json` to let Hozo answer blocking DSH `ask_user_question` prompts through the real `user-questions/request` waterfall. `questions` is separate from `approvals` and off by default. Example:
 
@@ -38,7 +38,7 @@ Set `"questions": true` in `~/.dsh/hozo-attention.json` to let Hozo answer block
 - When the user answers, the daemon records a `submitted` resolution, returns the answer batch to DSH, and the plugin validates the exact batch then POSTs an explicit ack to `/hook/dsh/question/ack`; only that ack records `succeeded` (unacked answers become `timeout` after 30s, never a false success). On timeout (default 120 seconds), cancellation, or when Hozo is offline/errors, the plugin calls `next()` so the native DSH UI can answer; the ledger records `timeout`/`cancelled` rather than a false success. `actionGrants` never auto-answer questions.
 - `ask_user_question` `tool/call` events are not forwarded as generic `tool_call` cards, avoiding a duplicate approval-like card next to the question form.
 
-## R14 DSH reply — “处理 / 回复 DSH” (opt-in)
+## DSH reply — “处理 / 回复 DSH” (opt-in)
 
 Set `"replies": true` in `~/.dsh/hozo-attention.json` (separate from `approvals` / `questions`; default off) to let Hozo send a user-authored instruction back into a DSH session. Enable it with e.g. `{ "approvals": true, "questions": true, "replies": true }` and restart/reload the DSH host plugin. Hozo still requires explicit user clicks; `actionGrants` / the judge never auto-send.
 

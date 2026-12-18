@@ -2,6 +2,8 @@
 
 Thanks for helping. Hozo is an early-stage, local-first attention manager. Please keep changes small, testable, and explicit about permissions and receipts.
 
+Before proposing behavior or reviewing an issue, read [docs/ALIGNMENT.md](docs/ALIGNMENT.md) (one page) and [docs/ATTENTION-CHARTER.md](docs/ATTENTION-CHARTER.md). The core objective: **the external world submits attention requests; Hozo maximizes the value of human attention under the user's attention budget.**
+
 ## Setup
 
 - Windows 10/11 (primary), Node.js 22 LTS (recommended), pnpm 12
@@ -18,9 +20,13 @@ Thanks for helping. Hozo is an early-stage, local-first attention manager. Pleas
 ## Scope and design rules
 
 - Hozo manages human attention; it is not an agent runtime or model router. Keep external agents out of Hozo's core.
+- Coding-agent approvals, clarification questions and blocked sessions are first-class AttentionRequests. They still go through allocation — do not assume every pending request should become an always-on fast path.
+- A_attn (Judge + Prepare + allocation) is the judgment layer; deterministic state machines and transports cover execution, idempotency and receipts only. Read the model-readiness gate in the Charter before changing routing or autonomy.
+- Treat skills and source-side ask conventions as indirect source shaping, not as an enforceable protocol. Shared behavior belongs behind one canonical contract.
 - Respect the user's Frame: never auto-change frame semantics, never hide missing authority, never claim a source action succeeded without a receipt.
 - Real source writeback (DSH / Claude) requires an explicit user action; do not expose automatic send through autonomy or actionGrants.
-- New source adapters should declare capabilities honestly (observe / approval / question / reply) and fail closed when the source cannot verify a receipt.
+- New source adapters should declare capabilities honestly (observe / approval / question / reply) and fail closed when the source cannot verify a receipt. Also state their onboarding cost and whether they add source-specific logic to every surface.
+- Integrate a design decision into the section it belongs to. Do not append dated "owner aligned" / "supplement" notes; state the current model once.
 
 ## PRs and issues
 
@@ -33,4 +39,5 @@ Thanks for helping. Hozo is an early-stage, local-first attention manager. Pleas
 ## Good places to help
 
 - source adapters, UI i18n/a11y, observability reports, packaging/CI, docs for newcomers, tests for recovery/idempotency.
-- Large structural moves under `src/attention` should start with an architecture discussion (see `docs/ARCHITECTURE.md`).
+- Large structural moves under `src/attention` should start with an architecture discussion (see `docs/ARCHITECTURE.md`). Every meaningful change should pass the Attention-value lens in `docs/QUALITY-GATES.md`.
+- Automated agents should also read the repository [AGENTS.md](AGENTS.md).

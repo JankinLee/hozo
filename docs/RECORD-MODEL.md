@@ -1,10 +1,7 @@
-# Hozo Record Model v0.1
+# Hozo Record Model
 
-> 状态：draft 0.1 · 2026-11-23  
-> 目的：修正 Distinction / Decision / Log 的类别混淆；先定文档，代码迁移另行进行。  
-> 权威：本文件定义 hozo 的三层记录模型；复用的 前序系统 字段以 `docs/YUANZHI-RECORD-MAP.md` 为准。  
-> 运行时层（五个 scope、ActiveFrame、FrameDiff、re-anchor）见 `docs/FRAME-AND-DIFF.md`。  
-> 相关：`docs/CHARTER.md`、`docs/CHRONICLE.md`、`docs/DISTINCTION-LEDGER.md`、`docs/YUANZHI-RECORD-MAP.md`、`docs/FRAME-AND-DIFF.md`
+> **设计参考。** 本文件解释 Hozo 的记录分层：Distinction / Decision / Log。它是概念与方向稿，不是当前运行时 schema 的逐字段契约；当前可执行类型以 `src/attention/core/types.ts` 和测试为准。文中提到的 `distinctions/`、`decisions/` 目录及部分内部设计文档属于早期设计，未随公开快照发布。
+> 运行时层见 [FRAME-AND-DIFF.md](FRAME-AND-DIFF.md)。
 
 ---
 
@@ -103,8 +100,8 @@ interface Distinction {
 4. **trust 不作者设**：Distinction 只记录 `fidelity` 与 `provenance`；可信度由 evidence/trust 推导。
 5. **status 是切分的生命周期**：`proposed / accepted / contested / retired`；不是 Decision 的 outcome。
 6. **Decision/Log 通过 id 引用**，不内联。
-7. **scope 先由文件系统命名空间表达**：`distinctions/<scope>/`；schema 中可选/派生，若写了必须与路径一致；不同 scope 的链隔离，跨 scope 引用显式。布局见 `distinctions/README.md`。
-8. **ActiveFrame 是指针向量，不是对象**：每个 scope 一个指针；消费的是向量，不是整条链。见 `docs/FRAME-AND-DIFF.md`。
+7. **scope 先由文件系统命名空间表达**：`distinctions/<scope>/`；schema 中可选/派生，若写了必须与路径一致；不同 scope 的链隔离，跨 scope 引用显式。布局为早期设计示意，未随公开快照发布。
+8. **ActiveFrame 是指针向量，不是对象**：每个 scope 一个指针；消费的是向量，不是整条链。见 [FRAME-AND-DIFF.md](FRAME-AND-DIFF.md)。
 
 ### 2.4 导出映射（到 前序系统）
 
@@ -243,7 +240,7 @@ interface LogEvent {
 - **FrameDiff**：一次比较的 Log/Evidence 记录；不是 Distinction，也不是 Decision。
 - **采纳/拒绝/重切**：Decision；**指针变化**：Log；**新框架**：Distinction（re-cut）。
 
-详见 `docs/FRAME-AND-DIFF.md`。
+详见 [FRAME-AND-DIFF.md](FRAME-AND-DIFF.md)。
 
 ---
 
