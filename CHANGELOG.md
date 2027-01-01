@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- A reproducible real demo: actual Claude Code 2.1.283 `PermissionRequest` → Hozo daemon/Web UI → LLM Judge/Prepare via Magpie 0.1.8185 (`deepseek/deepseek-flash`) → real Chrome UI click on Allow once → Claude continues → Hozo ledger receipt `submitted → succeeded` (`source=claude`, `outcome=allowed-once`). Includes a 2-minute narrated video, real screenshots, evidence JSON, a Chinese transcript and the isolated runner script in `docs/demo` / `scripts/claude-permission-demo.mjs`; the automated click is not a human usability study and this is not Mac or community acceptance.
 - macOS Keychain backend for model key save/migration (`keychain:` references via `/usr/bin/security`), with injected-runner unit tests and fail-closed handling when Keychain is unavailable or locked. Not yet verified on a physical Mac; Windows keeps DPAPI (`dpapi:`).
 
 ## 1.1.0 — 2027-01-02

@@ -8,6 +8,8 @@ Hozo sits between the people/agents/tools that request your attention and your o
 
 This is an early **public preview** (Windows desktop first). It is not production-hardened, not a general agent framework, and not a model router.
 
+**Real demo:** [Claude Code permission request → Hozo → source receipt](docs/demo/README.md) — Magpie routes models, Hozo routes attention. Includes a 2-minute narrated video, real screenshots and ledger evidence.
+
 ## What is in the current snapshot
 
 - **Frame → judge → prepare → allocation**: user-defined boundaries and attention windows; LLM judge/prepare; six-line decision reasoning; readable prepared conclusions.

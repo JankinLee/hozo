@@ -3,6 +3,7 @@
 Start with the repository [README](../README.md).
 
 - [Alignment brief](ALIGNMENT.md) — start here
+- [Real demo: Claude Code permission request](demo/README.md) — 2-minute video, real screenshots, ledger evidence
 - [User guide](USER-GUIDE.md)
 - [Attention Charter](ATTENTION-CHARTER.md)
 - [Record model](RECORD-MODEL.md)
