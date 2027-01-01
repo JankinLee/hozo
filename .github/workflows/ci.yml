@@ -48,3 +48,53 @@ jobs:
 
       - name: Run full test suite sequentially
         run: pnpm test:suite
+
+      - name: Run CLI/HTTP first-run smoke (env key, isolated temp data)
+        run: pnpm smoke:first-run
+
+  verify-macos-arm64:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify arm64 macOS runner
+        run: |
+          uname -m
+          test "$(uname -m)" = "arm64"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.21.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify Chrome is available for real DOM tests (no silent skip)
+        run: |
+          test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod
+
+      - name: Type-check
+        run: pnpm exec tsc --noEmit -p tsconfig.json
+
+      - name: Run full test suite sequentially (real DOM tests must not skip)
+        run: pnpm test:suite
+
+      - name: Run CLI/HTTP first-run smoke (env key, isolated temp data, no PowerShell)
+        run: pnpm smoke:first-run

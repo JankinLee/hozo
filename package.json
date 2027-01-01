@@ -6,6 +6,7 @@
   "engines": {
     "node": ">=22"
   },
+  "packageManager": "pnpm@12.21.0",
   "main": "electron/main.cjs",
   "type": "module",
   "bin": {
@@ -15,6 +16,7 @@
     "start": "tsx src/attention/cli.ts start",
     "start:legacy": "tsx legacy/harness/index.ts --legacy",
     "attention": "tsx src/attention/cli.ts",
+    "attention:memory-calibrate": "tsx src/attention/cli.ts memory-calibrate",
     "build": "tsc -p tsconfig.build.json",
     "bundle:cli": "node scripts/bundle-cli.mjs",
     "package:portable": "node scripts/package-portable.mjs",
@@ -26,7 +28,10 @@
     "attention:js": "node dist/attention/cli.js",
     "smoke:bootstrap": "tsx legacy/harness/bootstrap.smoke.ts",
     "test": "pnpm exec tsc --noEmit -p tsconfig.json && pnpm test:suite",
-    "test:suite": "node --import ./scripts/test-clock.mjs --import tsx --test --test-concurrency=1 src/attention/*.spec.ts src/attention/adapters/*.spec.ts src/attention/integrations/*.spec.ts src/attention/hook-server.spec.ts src/agent/loop-detection.spec.ts src/context/defense.spec.ts src/model.spec.ts src/security/*.spec.ts",
+    "test:suite": "node --import ./scripts/test-clock.mjs --import tsx --test --test-concurrency=1 src/attention/*.spec.ts src/attention/*/*.spec.ts src/attention/*/*/*.spec.ts src/memory/*.spec.ts src/config/*.spec.ts src/agent/loop-detection.spec.ts src/context/defense.spec.ts src/model.spec.ts src/security/*.spec.ts",
+  "smoke:first-run": "node scripts/cli-web-first-run-smoke.mjs",
+  "smoke:magpie": "node --import tsx scripts/magpie-gateway-smoke.mjs",
+  "package:mac-preview": "node scripts/package-mac-preview.mjs",
     "app": "node scripts/app.cjs",
     "app:smoke": "node scripts/app.cjs --smoke",
     "init": "tsx src/init.ts",

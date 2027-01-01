@@ -23,4 +23,4 @@
 
 - 原引用：`src/index.ts` 动态 import `main.ts` / `repl.ts`；`package.json` 的 `start:legacy` / `continue` / `init` / `smoke:bootstrap`；`src/attention/import-boundary.spec.ts` 的入口测试。现已改为：gate 与旧入口在 `legacy/harness/`，init 在 `src/init.ts`，入口测试读/执行 `legacy/harness/index.ts`；`src/attention` 与默认入口不 import legacy。
 - `src/config/init.ts` 保留：`pnpm init` → `tsx src/init.ts` → `runInit()`。
-- 外层 `src/agent`、`src/tools`、`src/context`、`src/memory`、`src/rag`、`src/skills`、`src/session`、`src/trace`、`src/usage`、`src/config`、`src/security` 按 ATTENTION-MIGRATION §3 是保留底座（部分待改造）；`src/channels` / `src/cron` 保留（Sink / 定时）；`src/agents` / `src/plugins` 冻结；`src/commands` 待改造。它们不是 legacy；当前未接 attention 默认路径只表示待整合。
+- 外层 `src/agent`、`src/tools`、`src/context`、`src/memory`、`src/rag`、`src/skills`、`src/session`、`src/trace`、`src/usage`、`src/config`、`src/security` 是保留底座（部分待改造）；`src/channels` / `src/cron` 保留（Sink / 定时）；`src/agents` / `src/plugins` 冻结；`src/commands` 待改造。它们不是 legacy；当前未接 attention 默认路径只表示待整合。

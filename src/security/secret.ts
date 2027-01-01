@@ -25,8 +25,12 @@ const UNPROTECT_SCRIPT = [
   "[Text.Encoding]::UTF8.GetString($p)",
 ].join("; ");
 
+function unsupportedPlatformError(): Error {
+  return new Error('Secret storage is not available on ' + process.platform + ' in this preview (Windows DPAPI only; macOS Keychain is not implemented yet). Set DEEPSEEK_API_KEY in the environment or the user .env file instead of saving a key in Settings.');
+}
+
 export function protectSecret(plain: string): string {
-  if (process.platform !== 'win32') throw new Error('DPAPI is Windows-only');
+  if (process.platform !== 'win32') throw unsupportedPlatformError();
   const hit = cache.get('p:' + plain);
   if (hit) return hit;
   const out = runDpapi(PROTECT_SCRIPT, Buffer.from(plain, 'utf8').toString('base64'));
@@ -35,7 +39,7 @@ export function protectSecret(plain: string): string {
 }
 
 export function unprotectSecret(cipherBase64: string): string {
-  if (process.platform !== 'win32') throw new Error('DPAPI is Windows-only');
+  if (process.platform !== 'win32') throw unsupportedPlatformError();
   const hit = cache.get('u:' + cipherBase64);
   if (hit !== undefined) return hit;
   const out = runDpapi(UNPROTECT_SCRIPT, cipherBase64);

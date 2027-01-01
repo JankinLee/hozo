@@ -1,5 +1,5 @@
 import type { AttentionModelReadiness, AutonomyActionGrant, AutonomyAudit, AutonomyGrant, AutonomyLevel, Frame, LedgerEvent } from './types.js';
-import { isPolicyConfirmed } from './policy-gate.js';
+import { isPolicyEffective } from './policy-gate.js';
 import { hasUsableBoundedActGrant } from './bounded-act.js';
 import { inferActionRegrets } from './regret-inference.js';
 import { ATTN_UNAVAILABLE_REASON } from './model-readiness.js';
@@ -13,8 +13,14 @@ export const LEGACY_DEFAULT_AUTONOMY_LEVEL: AutonomyLevel = DEFAULT_AUTONOMY_LEV
 export const AUTONOMY_CAPABILITIES: Record<AutonomyLevel, AutonomyCapability[]> = {
   0: [],
   1: ['prepare_context'],
-  2: ['prepare_context', 'self_heal', 'reject_pseudo', 'low_risk_decide'],
-  3: ['prepare_context', 'self_heal', 'reject_pseudo', 'low_risk_decide', 'bounded_act'],
+  2: ['prepare_context', 'self_heal', 'low_risk_decide'],
+  3: ['prepare_context', 'self_heal', 'low_risk_decide', 'bounded_act'],
+};
+
+/** The policy that must be effective for a policy-gated capability. */
+const CAPABILITY_POLICY: Partial<Record<AutonomyCapability, string>> = {
+  self_heal: 'P-ATTN-02',
+  low_risk_decide: 'P-ATTN-02',
 };
 
 export function isAutonomyLevel(v: unknown): v is AutonomyLevel {
@@ -28,12 +34,16 @@ export function effectiveAutonomyLevel(frame?: Frame | null, modelReady = true):
 }
 
 export function autonomyAllows(frame: Frame | null | undefined, capability: AutonomyCapability, modelReady = true): boolean {
-  return AUTONOMY_CAPABILITIES[effectiveAutonomyLevel(frame, modelReady)].includes(capability);
+  const policy = CAPABILITY_POLICY[capability];
+  return IMPLEMENTED_AUTONOMY_CAPABILITIES.has(capability)
+    && AUTONOMY_CAPABILITIES[effectiveAutonomyLevel(frame, modelReady)].includes(capability)
+    && (!policy || isPolicyEffective(frame, policy));
 }
 
 export function autonomyAudit(frame: Frame | null | undefined, capability: AutonomyCapability, modelReady = true): AutonomyAudit {
   const level = effectiveAutonomyLevel(frame, modelReady);
-  return { level, capability, allowed: AUTONOMY_CAPABILITIES[level].includes(capability) };
+  const policy = CAPABILITY_POLICY[capability];
+  return { level, capability, allowed: IMPLEMENTED_AUTONOMY_CAPABILITIES.has(capability) && AUTONOMY_CAPABILITIES[level].includes(capability) && (!policy || isPolicyEffective(frame, policy)) };
 }
 
 export function normalizeAutonomy(raw: unknown): AutonomyGrant | undefined {
@@ -155,11 +165,14 @@ export interface AutonomyCapabilityMeta {
 /** Static truth table: what exists in code (implemented) separate from what the Frame currently grants. */
 export const AUTONOMY_CAPABILITY_META: AutonomyCapabilityMeta[] = [
   { id: 'prepare_context', label: '准备上下文', level: 1, implemented: true, note: 'A1: judge/prepare context for an accepted request' },
-  { id: 'self_heal', label: '自愈放行', level: 2, implemented: true, note: 'A2: absorb outOfScope / self-heal branch (decision only, not a source signal)' },
-  { id: 'reject_pseudo', label: '打回伪注意力', level: 2, implemented: true, note: 'A2: escape guard return branch' },
-  { id: 'low_risk_decide', label: '低风险自决', level: 2, implemented: true, note: 'A2: outcome absorb branch' },
+  { id: 'self_heal', label: '自愈决策（仅本地）', level: 2, implemented: true, note: 'A2: no-attention outOfScope branch (decision only, not a source signal)' },
+  { id: 'low_risk_decide', label: '低风险本地代决', level: 2, implemented: true, note: 'A2: low-risk outcome local record (no attention needed, not a source action)' },
   { id: 'bounded_act', label: '有界代行', level: 3, implemented: true, note: 'A3: exact actionGrants capability+verb matched; DSH approval + Claude permission paths implemented; no active Frame actionGrants' },
 ];
+
+const IMPLEMENTED_AUTONOMY_CAPABILITIES: ReadonlySet<AutonomyCapability> = new Set(
+  AUTONOMY_CAPABILITY_META.filter(meta => meta.implemented).map(meta => meta.id)
+);
 
 export interface AutonomyCapabilityStatus extends AutonomyCapabilityMeta {
   granted: boolean;
@@ -177,11 +190,11 @@ export function describeCapabilities(frame: Frame | null | undefined, events: Le
   const level = effectiveAutonomyLevel(frame, modelReady);
   const granted = new Set<AutonomyCapability>(AUTONOMY_CAPABILITIES[level]);
   // 'granted' is effective, not level-only: policy gates and action grants must exist too.
-  if (!isPolicyConfirmed(frame, 'P-ATTN-02')) granted.delete('low_risk_decide');
-  if (!isPolicyConfirmed(frame, 'P-ATTN-02') && !isPolicyConfirmed(frame, 'P-ATTN-03')) granted.delete('self_heal');
-  if (!isPolicyConfirmed(frame, 'P-ATTN-06')) granted.delete('reject_pseudo');
+  if (!isPolicyEffective(frame, 'P-ATTN-02')) granted.delete('low_risk_decide');
+  if (!isPolicyEffective(frame, 'P-ATTN-02')) granted.delete('self_heal');
   if (!hasUsableBoundedActGrant(frame, new Date(), modelReady)) granted.delete('bounded_act');
-  const implemented = new Set<string>(AUTONOMY_CAPABILITY_META.filter(meta => meta.implemented).map(meta => meta.id));
+  for (const capability of [...granted]) if (!IMPLEMENTED_AUTONOMY_CAPABILITIES.has(capability)) granted.delete(capability);
+  const implemented = new Set<string>(IMPLEMENTED_AUTONOMY_CAPABILITIES);
   const counts = new Map<AutonomyCapability, { n: number; at?: string; atMs?: number }>();
   const counted = new Set<string>();
   const recordUse = (rawCap: string, requestId: string, at: string) => {
@@ -222,12 +235,14 @@ export function describeAutonomy(frame: Frame | null | undefined, events: Ledger
   const configuredLevel = effectiveAutonomyLevel(frame);
   const level = effectiveAutonomyLevel(frame, ready);
   const autoEvidence = deriveAutonomyEvidence(events, now);
+  const capabilityStatus = describeCapabilities(frame, events, ready);
   const out = {
     level,
     grant: frame?.autonomy ?? null,
-    capabilities: AUTONOMY_CAPABILITIES[level],
+    // The effective set, not the level's candidate list: policy/implementation gates and a matching action grant must all hold.
+    capabilities: capabilityStatus.filter(c => c.granted).map(c => c.id),
     legacyDefault: frame?.autonomy === undefined,
-    capabilityStatus: describeCapabilities(frame, events, ready),
+    capabilityStatus,
     autoEvidence,
     // Deprecated transition field kept for clients: the static evidence gate is gone (N3 W5). Evidence is descriptive only.
     evidenceGate: null,
@@ -241,7 +256,7 @@ export function describeAutonomy(frame: Frame | null | undefined, events: Ledger
       attnReady: ready,
       modelReadiness,
       nextLevel: ready ? out.nextLevel : null,
-      ...(ready ? {} : { disabledReason: ATTN_UNAVAILABLE_REASON }),
+      ...(ready ? {} : { disabledReason: modelReadiness.reason ?? ATTN_UNAVAILABLE_REASON }),
     };
   }
   return out;

@@ -146,7 +146,7 @@ Policy 是常驻规范层，不是 Distinction / Decision / Log 之一；当前�
 |---|---|---|---|---|
 | **语义层** | `attention/frames/<domain>.md` | 什么值得占用（按**决策类别**，不按来源） | 人 | 周–月 |
 | **管道层** | `attention/sources.yaml` | 从哪接、接到哪个域 | 配置 / 工程 | 天–周 |
-| **策略层** | `attention/policy.yaml` | 预算、静默时段、优先级上限 | 配置 | 月 |
+| **策略层** | `attention/policies.yaml` | 哪些策略生效（outcome/outOfScope 吸收、merge 边界、生命周期；预算/静默/优先级在帧） | A_attn（生命周期）/ owner（语义边界） | 周 |
 
 **帧里不写来源。** “飞书”不是帧的条目；“老板在飞书里 @ 我、要我拍板”才是。原因：
 
@@ -160,7 +160,7 @@ Policy 是常驻规范层，不是 Distinction / Decision / Log 之一；当前�
 attention/frames/work.md
 attention/frames/personal.md
 attention/sources.yaml      # 每个源 → 一个 domain
-attention/policy.yaml       # 按 domain 的预算 / 静默
+attention/policies.yaml     # 全局策略库；预算 / 静默 / 优先级仍属帧
 ```
 
 这正是旧设计里 `ActiveFrame` 的原意：**当前激活的那个帧**。只是持有者从 agent 换成了人。
@@ -249,11 +249,11 @@ Attention Trace
 【设计层】对目标的影响：无 / 一句
 【性质/权限】新策略 → 需你 / 策略 Pn 应用 → 我可自决 / 纯实现 → 无需
 【依据】与历史决策 Dk 一致 / 冲突 / 无先例
-【落账】处置=<拒绝 / 打回 / 吸收 / 接受>；放行=<self_heal / wait / n/a>；投放=<无 / 摘要 / 批量 / 延后 / 现在 / 不投放（已吸收）>；visibility=<surfaced / listed / absorbed>
+【落账】处置=<accept / reject / return>；放行=<self_heal / wait / n/a>；投放=<无 / 摘要 / 批量 / 延后 / 现在 / 不投放（无需关注）>；visibility=<surfaced / listed / absorbed>
 【证据】链接
 ```
 
-【落账】是**已落账的 allocation 记录**，不是对未来默认的承诺。它如实打印 ledger 的 `disposition`（处置）、`release`（给请求方的放行信号，不是授权能力）和 `visibility`（实际可见面）；投放由 visibility 派生：`visibility=absorbed` 时必须显示“不投放（已吸收）”，不能把记录的 `form=defer` 当投放展示。本次依据的授权能力看【性质/权限】里的 `autonomy.capability`（如 `low_risk_decide`），不要和 `release=self_heal` 混为一谈；outcome 被 `low_risk_decide` 吸收时没有向请求方发出的放行信号，显示 `放行=n/a`。
+【落账】是**已落账的 allocation 记录**，不是对未来默认的承诺。它如实打印 ledger 的 `disposition`（处置）、`release`（给请求方的放行信号，不是授权能力）和 `visibility`（实际可见面）；投放由 visibility 派生：`visibility=absorbed` 时必须显示“不投放（无需关注）”（旧版 absorb 记录显示“不投放（历史记录）”），不能把记录的 `form=defer` 当投放展示。本次依据的授权能力看【性质/权限】里的 `autonomy.capability`（如 `low_risk_decide`），不要和 `release=self_heal` 混为一谈；outcome 经 `low_risk_decide` 判为无需关注时没有向请求方发出的放行信号，显示 `放行=n/a`。
 
 **outcome 吸收的判定边界。** 来源 class 只是弱先验。只有已配置的可信 LLM judge 判定为 outcome 时，`low_risk_decide` 才可授权吸收；无 LLM judge、judge 失败或只有无模型 rule judge 时，outcome 一律 `accept` 交人，不自动吸收。不存在确定性短语分类器。
 
@@ -266,9 +266,9 @@ Attention Trace
 
 1. **【性质】是 re-entry 开关。** 只有“新策略”需要展开设计层；“策略应用”“纯实现”只给 Policy 引用，人不必重建上下文。
 2. **【落账】是 `A_attn` 已记录的处置，且是三段式，不是一句“延后 / 批量”：**
-   - **处置**（disposition）：Hozo 对这条请求做了什么（拒绝 / 打回 / 吸收 / 接受）；
-   - **放行**（release）：Hozo 给请求方的信号（self_heal / wait / n/a）。它是信号，不是授权能力；outcome 被 `low_risk_decide` 自动吸收时为 n/a（不发信号，只是记账）；
-   - **投放**：Hozo 怎么占用人的注意力，必须按 `visibility` 派生：`absorbed` → 不投放（已吸收）；`surfaced` / `listed` 才按记录的 form 显示现在 / 批量 / 延后。`form=defer` 在 `visibility=absorbed` 时只是 ledger 里的历史字段槽位，不代表会延后投放。
+   - **处置**（disposition）：Hozo 对这条请求做了什么（当前产生 accept / reject / return；旧版 absorb 记录只读为历史记录）；
+   - **放行**（release）：Hozo 给请求方的信号（self_heal / wait / n/a）。它是信号，不是授权能力；outcome 经 `low_risk_decide` 判为无需关注时为 n/a（不发信号，只是记账）；
+   - **投放**：Hozo 怎么占用人的注意力，必须按 `visibility` 派生：`absorbed` → 不投放（无需关注）；`surfaced` / `listed` 才按记录的 form 显示现在 / 批量 / 延后。`form=defer` 在 `visibility=absorbed` 时只是 ledger 里的历史字段槽位，不代表会延后投放。
    `A_ext` 的默认属于**任务**（等待 / 继续 / 升级），与 `A_attn` 的默认是两回事；桥必须同时写清，**不得用一个替代另一个**。
 3. **`A_attn` 的“放行”是信号，不是命令。** 它能拒绝 / 打回 / 放行一条请求，但不能强制 `A_ext` 改变任务行为；若 Hozo 有代行授权（`act` 级），必须单列“代行”，不能藏在“默认”里。
 4. **一次交付只放一个决策。** 多个决定必须拆成多张桥；状态进摘要，不进决策。
@@ -285,7 +285,7 @@ Attention Trace
 | 伪决策 / 伪选型 | 打回（补充分性） | 默认推进（可逆）/ 暂停（不可逆） | 暂不占用 |
 | 充分决策 | 接受 | 等待 | 现在 / 下一窗 |
 | 选型 | 接受 | 等待 | 现在（选项 + 代价） |
-| 结果 / 回执（low_risk_decide 吸收，需可信 LLM judge） | 吸收 | 无（n/a） | 不投放（已吸收，仅记账） |
+| 结果 / 回执（low_risk_decide 判为无需关注，需可信 LLM judge） | 接受（不投放） | 无（n/a） | 不投放（无需关注，仅记账） |
 | 越界 / 不可逆 | 接受 | 暂停 | 现在（强制） |
 
 **三条使用规则：**
@@ -383,7 +383,7 @@ Attention Trace
 
 - **预备可以慢**：调用 deepseek-flash 分类、生成最小上下文、准备选项。
 - **交付必须快**：内容已算好，人看到的是一张卡，不是一次推理。
-- **紧急通道**：允许“先可见、后给答案”。urgent 是 allocation 的一个结果，不是绕过判断：命中的请求可以越过普通窗口与静默，但不能越过 `never`。它由 allocation 的 urgent override 决定（例如 deadline 类、不可逆、临近截止），不是请求方自述“急”；urgent 默认开启，用户可关闭或选择通知粒度。
+- **紧急通道**：允许“先可见、后给答案”。urgent 是 allocation 的一个结果，不是绕过判断：命中的请求可以越过普通窗口与静默，但不能越过 `never`。它只由 A_hozo 的具体紧急证据（`urgency.immediate` 且 evidence 非空，依据记入 allocation）授权；deadline 类、不可逆、临近截止、来源阻塞或传输截止本身都不是紧急，更不是请求方自述“急”。urgent 默认开启，用户可关闭或选择通知粒度。
 - 真正的时间约束不是单次判断，而是**窗口截止时间**。
 
 ---
@@ -506,16 +506,18 @@ Attention Trace
 
 **默认校准。** `HOZO_AUTONOMY_CALIBRATION` 默认 `hold`：用 ledger 里的用户动作收紧相关 capability 的 hold，只收紧、不升级；`observe` 只记 would-hold 审计，`off` 关闭。校准不改变配置等级，决定权始终在用户。
 
-**模型就绪是 A_attn 的前置门。** 只有 **Judge 与 Prepare 都配置为可用的真实 LLM**（非 mock、key 存在）时，A_attn 的 autonomy 能力（`prepare_context` / `self_heal` / `reject_pseudo` / `low_risk_decide` / `bounded_act`）才启用；任一未配置、缺 key 或为 mock → effective autonomy 0，不提供任何 A_attn 能力，也不做确定性窗口 / 优先级 / 合并 / escape 约束：所有请求一律 `accept` / `now` / `surfaced` 交人（reason `A_attn unavailable: judge/prepare not configured`），无 autonomy 审计。`/api/autonomy` 与 `/api/status` 暴露 `modelReadiness { judge, prepare, ready }`；UI 显示未启用原因，capabilityStatus 全部未授权。这里的“就绪”是配置门，不是连通性测试。
+**模型就绪是 A_attn 的前置门。** 只有 **Judge 与 Prepare 都配置为可用的真实 LLM**（非 mock、key 存在）时，且 Frame 已定义，A_attn 的 autonomy 能力（`prepare_context` / `self_heal` / `low_risk_decide` / `bounded_act`）才启用；任一未配置、缺 key 或为 mock，或 Frame 仍是首装占位 → effective autonomy 0，不提供任何 A_attn 能力，也不做确定性窗口 / 优先级 / 合并 / escape 约束。源事件只记录为 held/unprocessed，不产生 allocation、prepared 或注意力卡片；阻塞来源决策不被认领，留在来源原生界面。模型/Frame 就绪后，daemon 每 tick 有界推进 held：新 held 先经 Judge/Prepare 评估（`held_eval`）再自动释放进正常注意力面；旧版 `A_attn unavailable` 分配通过追加新 revision + `held_transition` 收编（旧事件不改写）；评估/收编失败写 `held_transition outcome=needs_repair` 并以可见异常记录呈现；仍持有（未就绪）时归档写 `archive`，显式释放保留 `POST /api/held/release`。`/api/autonomy` 与 `/api/status` 暴露 `modelReadiness { judge, prepare, ready }` 与 held 计数；UI 显示未就绪原因，capabilityStatus 全部未授权。这里的“就绪”是配置门，不是连通性测试。旧的 `reject_pseudo` 能力当前没有运行时消费者，不报告为已实现/已授权。
 
 **各自主等级的行为门（runtime gates）：**
 
 - **0 `present`**：只呈现。ingest 不写 prepared；outOfScope / outcome 改为 `accept` / `now` / `surfaced` 交人；escape 不改变 allocation。`never` 始终是人的硬边界（始终 reject，不依赖 autonomy）。
 - **1 `prepare`**：增加 `prepare_context`。ingest 才写 prepared（及 model prepare）；daemon 的异步 `upgradePrepared` / `upgradeJudged` 也检查同一授权。
-- **2 `decide`**：增加 `self_heal` / `reject_pseudo` / `low_risk_decide`；适用 outcome / outOfScope / escape 的分支，并仍须 policy gate 通过。
-- **3 `act`**：增加 `bounded_act`。现有自动执行 consumer 是 DSH approval 与 Claude `PermissionRequest`；需要 level 3 + 唯一匹配的 `actionGrant`（capability + verb，可选 `toolNames` 允许表、`policyId`、`expiresAt`）+ confirmed policy。无 grant、歧义、过期、未确认 policy、tool 不匹配时一律交用户。`Allocation.autonomy` 记 `{level,capability,allowed}` 作为逐级审计；`actionGrants` 的 grant / revoke 也写 `autonomy` ledger。自动回答时 `by='a_attn'`，`resolution.authorization` 记 level / capability / grantCapability / grantVerb / policyId。撤销（level 3 带 `actionGrants:[]` 或降级）后下一个请求即不再自动。
+- **2 `decide`**：增加 `self_heal` / `low_risk_decide`；适用 outcome / outOfScope 的分支，并仍须 policy gate 通过。当前快照没有会改变处置的 `reject_pseudo` / delegate / return 消费者；escape 检测仅记录审计，不改变 allocation。
+- **3 `act`**：增加 `bounded_act`。现有自动执行 consumer 是 DSH approval 与 Claude `PermissionRequest`；需要 level 3 + 唯一匹配的 `actionGrant`（capability + verb，可选 `toolNames` 允许表、`policyId`、`expiresAt`）；若 grant 指定 `policyId`，该 policy 必须被 Frame 确认且运行时实现，未指定时不以 policy 为额外门。无 grant、歧义、过期、未确认/未实现 policy、tool 不匹配时一律交用户。`Allocation.autonomy` 记 `{level,capability,allowed}` 作为逐级审计；`actionGrants` 的 grant / revoke 也写 `autonomy` ledger。自动回答时 `by='a_attn'`，`resolution.authorization` 记 level / capability / grantCapability / grantVerb / policyId。撤销（level 3 带 `actionGrants:[]` 或降级）后下一个请求即不再自动。
 
-**Policy gate。** outcome / outOfScope 的 A2 分支与 escape 的 task / status / return 分支，除 autonomy level 外还必须由 `Frame.raw.policies` 确认对应 policy（P-ATTN-02 / 03 / 06）；policy 未确认时不改变 disposition，并如实记 `autonomy.allowed=false`。merge 也需 confirmed P-ATTN-04，否则不合并。rejudge / reallocate 得到 `policyRef` 时必须同写 `policy_hit`；`never` 的 reject 是硬边界，不算 policy hit。`/api/policies` 以 ledger 导出的 `hitCount` / `lastHit` 为准并标 `confirmed`。
+**默认安全的有界代行入口。** 默认 `actionGrants` 仍为空，不默认开放任何工具。用户在真实的待决 DSH 审批 / Claude 权限卡上一次性确认「未来 24 小时自动放行此工具」时，UI 调用 `POST /api/autonomy/quick-grant`（需本地 UI token；`requestId` 仍是 live pending 且 capability / tool 与来源请求一致；effective level 3 且模型与 Frame 就绪），以用户身份写入 capability + tool 精确、24h 过期、`verb: allow_once` 的 grant，并写 `frame_changed`（reason `quick action grant`）与 `autonomy` 审计（`by: user`）；同一次确认随后对当前请求发送 allow_once；该 resolution 仍先记 `submitted`，DSH 来源 ack（Claude 为 hook 响应成功写出）后才 `succeeded` 并有 receipt，UI 在回执前只声称“已提交”。后续由 daemon 在 Judge 接受且匹配 grant 时自动执行，resolution 记 `by: a_attn` 与 authorization，来源 ack 后给 receipt。已有同工具冲突 grant（如 reject）时不覆盖而返回 409；重复确认幂等（`alreadyCovered`，不重复写帧/审计）。**Settings → Autonomy** 显示每个 grant 的 scope / 到期 / 策略并逐项撤销；撤销与过期只阻止未来自动执行，已经发给来源的允许不可撤回。
+
+**Policy gate。** outcome / outOfScope 的 A2 分支，除 autonomy level 外还必须由 `Frame.raw.policies` 确认 `P-ATTN-02` 且该 policy 在 library 中 active 且有运行时实现；`loadFrame` 附带按文件 mtime 刷新的 active-library 视图，present-but-unreadable 的库 fail-closed；policy 未确认/未实现/非 active 时不改变 disposition，并如实记 `autonomy.allowed=false`。merge 也需 confirmed、library-active 且已实现的 P-ATTN-04，否则不合并。P-ATTN-01 / 03 / 06 没有会改变处置的消费者，已由 A_attn 自主退役（retired；Frame 确认已清理），不能被报告为 effective；策略库生命周期由 A_attn 维护，改变处置语义/边界/权限的策略变更新增或变更仍需 owner 确认。`maintainPolicies` 核对 Frame 确认与 active+implemented 集合并清理失效确认。rejudge / reallocate 得到 `policyRef` 时必须同写 `policy_hit`；`never` 的 reject 是硬边界，不算 policy hit。`/api/policies` 以 ledger 导出的 `hitCount` / `lastHit` 为准，并展示 `confirmed` / `implemented` / `effective` 与 health 候选。
 
 **Claude PermissionRequest 的特别语义。** resolution 先写 `submitted`；在 hook 的 HTTP decision 响应成功写出后，同 id 追加 `succeeded` + receipt。响应未写出 / 被取消时保持 `submitted` 或 `cancelled`——成功来自响应写出，不是独立的 host ack。
 
@@ -588,18 +590,20 @@ v_i ≈ v_disagree + v_monitor + v_option + v_risk + 相互作用
 **Policy 不是对象集，是库。**
 
 - **执行面**确定：同一输入同一处置，否则不可审计；
-- **维护面**判断：A_attn 记命中、发现冲突/过期、提议修订；语义变更需人确认。
-- 字段：`status / hitCount / lastHit / reviewAt / retireIf / rationaleRefs / owner`。
+- **维护面**由 A_attn 自主判断并执行：记命中、发现冲突/过期、退役无运行时消费者的 active 声明、按 reviewAt 到期复审并更新日期/命中证据、清理失效 Frame 确认，动作留痕且可回退；不再逐项请求 owner。改变处置语义/边界/权限的策略变更新增或变更仍需 owner 确认。
+- 字段：`status / hitCount / lastHit / reviewAt / retireIf / rationaleRefs / owner`，以及退役/复审审计字段（`retiredAt / retiredBy / retiredReason / supersededBy / lastReviewedAt / reviewCount / lastReviewHits / lastReviewLastHit`）。
 
 **三分：**
 
 | 类别 | 例子 | 放哪 |
 |---|---|---|
 | **不变量** | 不可逆不 self_heal；每次处置写 ledger | 代码，不可配置 |
-| **策略** | merge 窗口、任务默认委派、outcome 吸收 | `attention/policies.yaml` |
-| **宪法** | 新策略需人确认；不改 notManaged | 协议 / 帧 |
+| **策略** | merge 窗口、outcome 吸收（任务默认委派已退役） | `attention/policies.yaml` |
+| **宪法** | 策略生命周期由 A_attn 自主维护；改变处置语义/边界/权限需人确认；不改 notManaged | 协议 / 帧 |
 
 **与记录模型的关系**：Policy 是规范层，不复用 Distinction（描述层）；Policy 引用 Distinction / Decision 作为 `rationaleRefs`，但本身是常驻规则。当前用 YAML 库；当策略变更需要与 Decision 同级审计时，再升为独立记录对象；不采用 Decision 子类型。
+
+**自主维护与 owner 边界。** 策略库的生命周期维护（退役无消费者声明、到期复审、清理失效 Frame 确认、记录命中）属于 A_attn 的治理自主，不需要逐项 owner 确认；维护写入 `.bak` 与 per-entry 审计字段。改变策略的处置语义、边界或权限（例如新增/改变吸收条件、扩大授权范围）仍是 owner 的价值/边界裁决。`retireIf` 的文字条件作为审查证据，不被自动执行。
 
 **执行边界（M10：约束放大自主）：**
 
@@ -622,26 +626,26 @@ v_i ≈ v_disagree + v_monitor + v_option + v_risk + 相互作用
 
 ### 12.1 交付与账本
 
-窗口到达并由 `/api/inbox` 投影为 due 时，先过 `canDeliver` 预算检查，通过才写 `delivery` 事件（`windowArrival:true`，含 allocation 的 form / pack）。`delivery` 不是终态：用户 Act 写 `acted` 事件；`acted` / legacy delivery / defer 决定终态。预算 spend 计在 `delivery`（窗口准入），Act 不再重复扣；已 window-delivered 的项 Act 不再被同次预算检查拦，未 delivery 的旧式 Act 仍按原预算检查。
+窗口到达并投影为 due 时，由显式且幂等的 `POST /api/window-arrivals` 物化（`GET /api/inbox` 只读、不写账本），先过 `canDeliver` 预算检查，通过才写 `delivery` 事件（`windowArrival:true`，含 allocation 的 form / pack）。`delivery` 不是终态：用户 Act 写 `acted` 事件；`acted` / legacy delivery / defer 决定终态。预算 spend 计在 `delivery`（窗口准入），Act 不再重复扣；已 window-delivered 的项 Act 不再被同次预算检查拦，未 delivery 的旧式 Act 仍按原预算检查。
 
 ### 12.2 投放面关系
 
-“投放面”不是 当前窗 / 窗口外 之外新增的一级，也不撤掉现有 delivery 方式；页面是可换的投影：
+“投放面”不是 当前窗 / 其他窗 之外新增的一级，也不撤掉现有 delivery 方式；页面是可换的投影：
 
 - **当前窗**只放需要你当下处理的事项（accept + due 的重点卡、glance）。
-- **窗口外**按用户的问题投影为：**还在等你**——等窗口、错过窗口、Hozo 暂缓、你延后的；**不用你处理**——只读摘要、Hozo 已办、已结束；记录不完整单列**待检查**。
+- **其他窗** 分为 **待处理** 与 **无需处理**：**待处理** 包含 **已排期**（有未来窗口或日期，到点后回到当前窗）、**已延后**（有明确返回条件，每项标明来源：Hozo 或来源：你）、**已过期**（排期窗口已过但仍未处理，不会自动改判为无需关注）；**无需处理** 包含 **无需关注**（不需要人的注意力，只读记录）、**异常记录**（机器 / 代理回合错误与记录不完整，只读审计；不算人的义务、不计入未了结、不进入已过期）、**已结束**（终态请求；处理方式与来源回执作为属性显示）。原始 request / allocation 不改；机器/代理错误类异常记录可 **现在处理** 主动接管（记录不完整项只读、仅归档），已延后的可 **重新浮现**。
 
 这些分组、桌面通知 / digest / 报告 / source 原生入口，都从同一个注意力状态模型派生。urgent → 同一 delivery 的高显著形式（桌面通知 / 气泡，按用户粒度）。桌面通知不得只按 pending 数增长触发，必须从这套统一状态派生。source 原生入口仍可存在（Hozo 非排他）。
 
 ### 12.3 用户的 Now 权
 
-`window` 只是 A_attn 的排期，不是用户动手的权限。必须保留用户“想现在就处理某一个注意力请求”的能力：任何未处理请求都应该能从 UI 拉到现在（Pull now / resurface / 行内操作 / 搜索或后来选择的等价方式），不能因为 A_attn 把它放在 等窗口 / 错过窗口 / Hozo 暂缓 / 你延后的 就禁止用户动手。用户 pull-now 要留账，可撤销。
+`window` 只是 A_attn 的排期，不是用户动手的权限。必须保留用户“想现在就处理某一个注意力请求”的能力：任何未处理请求都应该能从 UI 拉到现在（Pull now / resurface / 行内操作 / 搜索或后来选择的等价方式），不能因为 A_attn 把它放在 已排期 / 已过期 / 已延后 就禁止用户动手。用户 pull-now 要留账，可撤销。
 
-当前版本：等窗口 / 错过窗口 / 只读摘要 行有 Pull now（`/api/pull-now` → 新 revision + `pulledNow=true`；非 accept 会新增一条 human accept/now allocation 把吸收项拉回）；Hozo 暂缓 / 你延后的 有 Resurface。当前窗 / 已拉取的项有 Undo pull（`/api/unpull`），追加一个恢复原状态的新 human revision，原记录保留。
+当前版本：已排期 / 已过期 / 无需关注 / 机器或代理错误类异常记录 行有 **现在处理**（`/api/pull-now` → 新 revision + `pulledNow=true`；非 accept 会新增一条 human accept/now allocation 把记录拉回）；记录不完整（needsRepair）的异常记录没有可拉回的 allocation，只读、可 **归档**，不提供 **现在处理**；已延后（来源：Hozo 或来源：你）有 **重新浮现**。当前窗 / 已拉取的项有 **撤销拉取**（`/api/unpull`），追加一个恢复原状态的新 human revision，原记录保留。
 
 ### 12.4 urgent 与通知
 
-urgent 由 allocation 的紧急 override 触发（deadline 类、不可逆、临近截止的 deadline），不是请求方的“自称紧急”。它默认开启，允许越过普通 window 与静默，`never` 永不越过。用户可在 **Settings → General → Urgent notifications** 关闭或改通知粒度（Enabled / Granularity: Count 或 Detail），持久化在 `state/ui-prefs.json`。普通 due 不发系统通知，只有 urgent due 数增加才发。
+urgent 仅由 A_hozo 的具体紧急证据授权（`router` 只在 judge 给出 `urgency.immediate` 且 `urgency.evidence` 非空时产生 `allocation.urgent`，依据记入 `urgentBasis`）；deadline 类、不可逆、临近截止、来源阻塞或传输截止本身都不自动紧急，也不是请求方的“自称紧急”。它默认开启，允许越过普通 window 与静默，`never` 永不越过。用户可在 **Settings → General → Urgent notifications** 关闭或改通知粒度（Enabled / Granularity: Count 或 Detail），持久化在 `state/ui-prefs.json`。普通 due 不发系统通知，只有 urgent due 数增加才发。
 
 ---
 

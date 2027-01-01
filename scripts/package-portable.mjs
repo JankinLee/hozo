@@ -1,4 +1,4 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
@@ -29,6 +29,7 @@ function findElectronDist(root) {
 }
 
 const root = process.cwd();
+const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const out = join(root, 'release', 'Hozo');
 const app = join(out, 'resources', 'app');
 const electronDist = findElectronDist(root);
@@ -51,7 +52,9 @@ if (rcedit) {
 }
 
 mkdirSync(join(app, 'electron'), { recursive: true });
-copyFileSync(join(root, 'electron', 'main.cjs'), join(app, 'electron', 'main.cjs'));
+for (const name of readdirSync(join(root, 'electron'))) {
+  if (name.endsWith('.cjs')) copyFileSync(join(root, 'electron', name), join(app, 'electron', name));
+}
 copyFileSync(join(root, 'build', 'icon.png'), join(app, 'icon.png'));
 mkdirSync(join(app, 'integrations'), { recursive: true });
 cpSync(join(root, 'integrations', 'dsh-plugin'), join(app, 'integrations', 'dsh-plugin'), { recursive: true });
@@ -70,7 +73,7 @@ writeFileSync(
   join(app, 'package.json'),
   JSON.stringify({
     name: 'hozo',
-    version: '1.1.0',
+    version: rootPackage.version,
     private: true,
     description: 'Hozo — attention management, local-first',
     author: 'hozo',
@@ -83,13 +86,17 @@ for (const name of ['README.txt', 'Install-Hozo.ps1', 'Uninstall-Hozo.ps1', 'Hoz
   copyFileSync(join(root, 'packaging', name), join(out, name));
 }
 copyFileSync(join(root, 'docs', 'USER-GUIDE.md'), join(out, 'USER-GUIDE.md'));
+copyFileSync(join(root, '.env.example'), join(out, '.env.example'));
 
 const staged = join(root, 'release', 'app');
 rmSync(staged, { recursive: true, force: true });
 mkdirSync(join(staged, 'electron'), { recursive: true });
 copyFileSync(join(app, 'attention.cjs'), join(staged, 'attention.cjs'));
-copyFileSync(join(app, 'electron', 'main.cjs'), join(staged, 'electron', 'main.cjs'));
+for (const name of readdirSync(join(app, 'electron'))) {
+  if (name.endsWith('.cjs')) copyFileSync(join(app, 'electron', name), join(staged, 'electron', name));
+}
 copyFileSync(join(app, 'package.json'), join(staged, 'package.json'));
+copyFileSync(join(root, '.env.example'), join(staged, '.env.example'));
 copyFileSync(join(root, 'build', 'icon.png'), join(staged, 'icon.png'));
 cpSync(join(root, 'integrations', 'dsh-plugin'), join(staged, 'integrations', 'dsh-plugin'), { recursive: true });
 

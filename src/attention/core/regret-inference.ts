@@ -1,4 +1,5 @@
 import type { Allocation, LedgerEvent, RegretKind } from './types.js';
+import { isNoAttention } from './allocation-semantics.js';
 
 /** Signals inferred from real user actions, never a required user-selected enum. */
 export type LearningSignal = 'pull_now' | 'unpull' | 'defer' | 'edited' | 'ignore';
@@ -43,7 +44,7 @@ export function inferActionRegrets(events: LedgerEvent[]): InferredRegret[] {
       const prev = latest.get(id);
       if (e.allocation.pulledNow) {
         if (!pullBaseline.has(id) && prev) {
-          const suppressed = prev.disposition !== 'accept';
+          const suppressed = isNoAttention(prev);
           if (suppressed) {
             add({ requestId: id, at: e.allocation.decidedAt, signal: 'pull_now', type: 'should_show', cut: 'cutJ', policyId: prev.policyRef, cutRef: prev.cutRef, confidence: 'medium', evidence: ['prior disposition=' + prev.disposition + ' visibility=' + prev.visibility, 'user pulled it to now'] });
           } else {

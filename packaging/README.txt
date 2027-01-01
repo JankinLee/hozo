@@ -3,12 +3,12 @@ Hozo 1.1.0 — portable (Windows x64)
 运行：
   双击 Hozo.exe
   如果从带有 ELECTRON_RUN_AS_NODE 的终端启动，用 Hozo.cmd
-  首次运行会在 %USERPROFILE%\.hozo\attention\ 生成最小帧，并在应用里显示 Set up your frame；填目标 / 完成判据 / never 保存。
+  首次运行会在 %USERPROFILE%\.hozo\attention\ 生成最小帧，并在应用里显示 Set up your frame；可直接点「使用通用 Frame（推荐）」保存默认政策，也可填目标 / 完成判据 / never 保存。
   在 Sources 面板点 Enable 接入检测到的源；自定义源用 Add source（可勾选 backfill）。
   Domains：按 %USERPROFILE%\.hozo\attention\frames\<domain>.md 存放，应用 Domain 面板切换。
   详细操作见 USER-GUIDE.md。
   关闭窗口会留在托盘；托盘菜单可退出或设置 Start at login。
-  模型 key 放在 %USERPROFILE%\.hozo\.env（DEEPSEEK_API_KEY=...）。缺少 key、mock 或任一阶段未配置时，A_attn 不启用，请求会直接交给你。
+  模型 key 放在 %USERPROFILE%\.hozo\.env（DEEPSEEK_API_KEY=...）或 Settings → Model。缺少 key、mock、任一阶段未配置，或 Frame 仍未定义时，Hozo 不启用：非阻塞源事件只暂存（不产生分配 / 预备 / 注意力卡片），阻塞式审批 / 提问留在来源原生界面；就绪后暂存项由 daemon 的下一次 tick 起自动经 Judge/Prepare 评估并推进到正常生命周期（旧版暂存通过追加 revision 收编，失败转为可见异常记录）；未就绪时仍可手动归档暂存。用户目录的配置与密钥跨更新保留。
 
 安装（可选）：
   右键 Install-Hozo.ps1 -> 使用 PowerShell 运行

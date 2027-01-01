@@ -8,6 +8,8 @@ Start with the repository [README](../README.md).
 - [Record model](RECORD-MODEL.md)
 - [Frame & Diff](FRAME-AND-DIFF.md)
 - [Architecture](ARCHITECTURE.md)
+- [Magpie gateway guide (optional)](MAGPIE-GATEWAY.md)
+- [Dozing-cat Solution/Constraint Library](dozing-cat/README.md)
 - [Quality gates](QUALITY-GATES.md)
 - [Automated-agent entry](../AGENTS.md)
 

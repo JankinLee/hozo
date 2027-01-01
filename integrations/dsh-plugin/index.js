@@ -18,8 +18,23 @@ function hookConfig() {
   return readJson(join(homedir(), '.hozo', 'hook.json'), null);
 }
 
-function pluginConfig() {
-  const cfg = readJson(join(homedir(), '.dsh', 'hozo-attention.json'), {});
+/**
+ * Resolve the DSH home directory (non-empty DSH_HOME wins, else ~/.dsh).
+ * Keep in sync with src/attention/adapters/integrations/dsh.ts dshHome() and installDshPlugin.
+ */
+export function resolveDshHome(env = process.env, home = homedir()) {
+  const override = typeof env.DSH_HOME === 'string' ? env.DSH_HOME.trim() : '';
+  return override || join(home, '.dsh');
+}
+
+/** Settings file read by the plugin and probed by Hozo's capability matrix. */
+export function dshPluginConfigPath(env = process.env, home = homedir()) {
+  return join(resolveDshHome(env, home), 'hozo-attention.json');
+}
+
+export function pluginConfig(env = process.env, home = homedir()) {
+  const raw = readJson(dshPluginConfigPath(env, home), {});
+  const cfg = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   return {
     excludeCwd: Array.isArray(cfg.excludeCwd) ? cfg.excludeCwd : [],
     excludeSessionIds: Array.isArray(cfg.excludeSessionIds) ? cfg.excludeSessionIds : [],
@@ -96,16 +111,36 @@ const approvalIdByCallId = new Map();
 const pendingHostAcks = new Map();
 const pendingAskedApprovals = new Map();
 
+/**
+ * Bounded retry for idempotent Hozo ack calls (same resolutionId/outcome/feedbackInjected).
+ * A lost ack leaves the Hozo resolution submitted until the 30s timeout; a couple of retries
+ * recover transient network failures without ever inventing an outcome or retrying the decision.
+ */
+async function postAckWithRetry(url, token, body, opts = {}) {
+  const attempts = Number(opts.attempts) > 0 ? Math.floor(Number(opts.attempts)) : 3;
+  const retryDelayMs = Number(opts.retryDelayMs) >= 0 ? Number(opts.retryDelayMs) : 250;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const ack = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (ack.ok) return true;
+    } catch { /* transient failure: retry within the bounded attempts */ }
+    if (attempt + 1 < attempts) await new Promise((resolve) => setTimeout(resolve, retryDelayMs * (attempt + 1)));
+  }
+  return false;
+}
+
 async function postHostAck(p) {
-  try {
-    const ack = await fetch(p.url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + p.token },
-      body: JSON.stringify({ resolutionId: p.resolutionId, outcome: p.outcome }),
-      signal: AbortSignal.timeout(5000),
-    });
-    return ack.ok;
-  } catch { return false; }
+  return postAckWithRetry(
+    p.url,
+    p.token,
+    { resolutionId: p.resolutionId, outcome: p.outcome, ...(p.feedbackInjected === true ? { feedbackInjected: true } : {}) },
+    { attempts: 3, retryDelayMs: 250 },
+  );
 }
 
 /** Apply a DSH session event to the host-ack correlation state; exported for tests. */
@@ -153,6 +188,8 @@ async function answerApproval(request, next, opts = {}) {
     tool_name: String(request?.toolName ?? 'unknown'),
     call_id: request?.callId == null ? undefined : String(request.callId),
     reason: typeof request?.reason === 'string' ? request.reason : (request?.displayReason?.en ?? ''),
+    // Only advertise the narrow M10 feedback capability when this host can inject model-facing context.
+    ...(typeof request?.agent?.inject === 'function' ? { m10_feedback: true } : {}),
   };
   const ac = new AbortController();
   let fallbackFired = false;
@@ -171,6 +208,21 @@ async function answerApproval(request, next, opts = {}) {
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || data.handled !== true) return next();
     const outcome = data.outcome;
+    let feedbackInjected = false;
+    if (typeof data.m10Feedback === 'string' && data.m10Feedback) {
+      // M10 feedback is only valid with a rejected action, never an allow. Fail closed to the native UI
+      // when the host cannot inject it; never claim the outcome/ack without the injection.
+      if (outcome !== 'rejected' || typeof request?.agent?.inject !== 'function') return next();
+      try {
+        // DSH Agent.inject takes an identified user message (id + role:'user' + content blocks + source);
+        // a bare {content, source} fails the session replay validation and would not reach the model.
+        const message = { id: randomUUID(), role: 'user', content: [{ type: 'text', text: data.m10Feedback }], source: { kind: 'hozo-attention-m10' } };
+        await request.agent.inject(message);
+        feedbackInjected = true;
+      } catch {
+        return next();
+      }
+    }
     if (outcome === 'allowed-once' || outcome === 'rejected' || outcome === 'cancelled' || outcome === 'unavailable') {
       // Hozo success waits for host approval/decided; use callId→approvalId if DSH exposed it.
       if (typeof data.resolutionId === 'string' && typeof data.ackUrl === 'string') {
@@ -182,7 +234,7 @@ async function answerApproval(request, next, opts = {}) {
           // Ambiguous overlapping no-callId approvals must fail closed (no ack) rather than reuse one asked.
           if (candidates.length === 1) { candidates[0].claimed = true; approvalId = candidates[0].id; }
         }
-        const ack = { url: new URL(data.ackUrl, url).toString(), token: hook.token, resolutionId: data.resolutionId, outcome };
+        const ack = { url: new URL(data.ackUrl, url).toString(), token: hook.token, resolutionId: data.resolutionId, outcome, ...(feedbackInjected ? { feedbackInjected: true } : {}) };
         // Host approval/decided is the only trigger that may ack. Without an asked correlation, stay pending/timeout.
         if (approvalId) pendingHostAcks.set(approvalId, ack);
       }
@@ -302,12 +354,7 @@ async function answerQuestion(request, next, opts = {}) {
     if (typeof data.resolutionId === 'string' && data.resolutionId) {
       const ackUrl = typeof data.ackUrl === 'string' ? new URL(data.ackUrl, url).toString() : url.replace(/\/hook\/dsh\/question\/?$/, '/hook/dsh/question/ack');
       try {
-        await fetch(ackUrl, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + hook.token },
-          body: JSON.stringify({ resolutionId: data.resolutionId, outcome: 'answered' }),
-          signal: AbortSignal.timeout(5000),
-        });
+        await postAckWithRetry(ackUrl, hook.token, { resolutionId: data.resolutionId, outcome: 'answered' }, { attempts: 2, retryDelayMs: 200 });
       } catch {
         // The source got the answers; without an ack Hozo will remain submitted/timeout, never falsely succeeded.
       }

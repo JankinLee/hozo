@@ -1,4 +1,3 @@
-import dotenv from 'dotenv';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -14,51 +13,72 @@ import {
   hookStatePath as defaultHookStatePath,
   sourcesStatePath,
   policiesPath,
-} from './home.js';
+  frictionFeedPath,
+  frictionOutboxDir,
+  dozingCatOutboxDir,
+  automationCandidatesDir,
+} from './infrastructure/home.js';
 import { attentionModelId, createAttentionModel } from '../model.js';
-import { loadFrame, FrameError } from './frame.js';
-import { ensureFrame } from './bootstrap.js';
-import { Ledger } from './ledger.js';
+import { ensureUserEnvTemplate, loadEnvFiles } from '../config/loader.js';
+import { frameReference, loadFrame, FrameError } from './application/frame.js';
+import { ensureFrame, isBootstrapFrame } from './application/bootstrap.js';
+import { Ledger } from './infrastructure/ledger.js';
 import { detectEscapes } from './core/escape.js';
-import { renderBridge } from './bridge.js';
-import { judgeRequest } from './judge.js';
-import { ingestRequest } from './ingest.js';
-import { prepareRequest, prepareWithModel } from './prepare.js';
+import { renderBridge } from './application/bridge.js';
+import { judgeRequest } from './application/judge.js';
+import { ingestRequest } from './application/ingest.js';
+import { prepareRequest, prepareWithModel } from './application/prepare.js';
 import { summarize } from './core/metrics.js';
 import { canDeliver, computeSpend, isDeliveryForm } from './core/budget.js';
 import { defaultActForm } from './core/delivery-window.js';
-import { hozoVersion } from './version.js';
+import { isDeliverableAccept } from './core/allocation-semantics.js';
+import { hozoVersion } from './infrastructure/version.js';
 import { renderTrace, traceRequest } from './core/trace.js';
-import { DEFAULT_ACT_POLICY, executeDraft } from './act.js';
-import { rejudgeById } from './rejudge.js';
-import { ATTN_UNAVAILABLE_REASON, attentionModelReadiness } from './model-readiness.js';
-import { repairLegacyOutcomeAllocations } from './outcome-repair.js';
-import { appendAllocationWithCalibration } from './autonomy-decision.js';
-import { deriveMemories } from './autonomy-memory.js';
+import { activeLedgerEvents, isArchivedUnit } from './core/archive.js';
+import { DEFAULT_ACT_POLICY, executeDraft } from './application/act.js';
+import { rejudgeById } from './application/rejudge.js';
+import { renderReplayReport, replayAllocations } from './application/replay.js';
+import { calibrateMemory, renderMemoryCalibrationReport } from './application/memory-calibration.js';
+import { ATTN_UNAVAILABLE_REASON, BOOTSTRAP_FRAME_REASON, attentionModelReadiness, attentionReadyForFrame } from './application/model-readiness.js';
+import { repairLegacyOutcomeAllocations } from './application/outcome-repair.js';
+import { confirmLegacyLocalArchive, planLegacyLocalArchive } from './application/archive.js';
+import { DOZING_CAT_LIBRARY, getDozingCatCard, listDozingCatCards, listDozingCatReviewQueue, searchDozingCatCards } from './application/dozing-cat-library.js';
+import { previewDozingCatFeed } from './application/dozing-cat-feed.js';
+import { appendAllocationWithCalibration } from './application/autonomy-decision.js';
+import { deriveMemories } from './application/autonomy-memory.js';
 import { attachDistinction } from './core/distinction.js';
 import { buildReport, renderReport } from './core/report.js';
-import { startOptimization, verifyOptimization, readOptimization, listOptimizations, formatSnapshot, formatDelta } from './optimize.js';
-import { inferActionRegrets, learningAppliedEvent, learningApplyError, learningRevocationEvent, learningSupersedeEvents, learningUseSummary, startLearningOptimization, summarizeLearning, verifyLearningOptimization } from './learning.js';
-import { listLearningProposals, reviewMemory, writeMemoryReviewCache } from './memory-review.js';
-import { readSelfUse, renderSelfUse, selfUseStatus, startSelfUse } from './selfuse.js';
-import { startUiServer } from './ui.js';
-import { confirmL2, denyL2, proposeL2 } from './l2.js';
-import { readJsonlSource } from './source.js';
-import { compilePack, parseGoals, renderPack } from './pack.js';
-import { loadPolicies, policyHitStats } from './policy.js';
-import { addSource, detectSources, enableSource, isSourceEnabled, loadSources, removeSource, saveSources } from './sources.js';
-import { readCodex } from './adapters/codex.js';
-import { readClaude } from './adapters/claude.js';
-import { readJsonArray, readJsonlSourceFile, type GenericConfig, type GenericCursor } from './adapters/generic.js';
-import { normalizeFeishuEvent } from './adapters/feishu.js';
-import { startHookServer } from './hook-server.js';
-import { claudeSettingsPath, installClaudeHooks, normalizeClaudeHook, uninstallClaudeHooks } from './integrations/claude.js';
-import { dshPluginInstalled, dshReplyHookUrls, installDshPlugin, normalizeDshEvent, uninstallDshPlugin } from './integrations/dsh.js';
-import { loadDaemonConfig, startAttentionDaemon } from './daemon.js';
-import type { AttentionRequest, Form, LedgerEvent, PreparedAction, RegretKind } from './core/types.js';
+import { startOptimization, verifyOptimization, readOptimization, listOptimizations, formatSnapshot, formatDelta } from './application/optimize.js';
+import { inferActionRegrets, learningAppliedEvent, learningApplyError, learningRevocationEvent, learningSupersedeEvents, learningUseSummary, startLearningOptimization, summarizeLearning, verifyLearningOptimization } from './application/learning.js';
+import { listLearningProposals, reviewMemory, writeMemoryReviewCache } from './application/memory-review.js';
+import { readSelfUse, renderSelfUse, selfUseStatus, startSelfUse } from './application/selfuse.js';
+import { startUiServer } from './transport/ui.js';
+import { heldState } from './application/held.js';
+import { confirmL2, denyL2, proposeL2 } from './application/l2.js';
+import { readJsonlSource } from './adapters/sources/source.js';
+import { compilePack, parseGoals, renderPack } from './application/pack.js';
+import { loadPolicies, policyHealth, policyHitStats } from './application/policy.js';
+import { policyOutcomeStats } from './application/policy-outcomes.js';
+import { maintainPolicies } from './application/policy-maintenance.js';
+import { renderFrictionFeed, scanFrictionFeed, writeFrictionFeed } from './application/friction-feed.js';
+import { readFrictionCardFromOutbox, syncFrictionCardOutbox } from './application/friction-cards.js';
+import { buildDozingCatOutboxEntry, listDozingCatOutbox, syncDozingCatOutbox } from './application/dozing-cat-outbox.js';
+import { buildAutomationCandidates, listAutomationCandidates, syncAutomationCandidateOutbox } from './application/automation-candidates.js';
+import { confirmedPolicyIds, IMPLEMENTED_POLICY_IDS } from './core/policy-gate.js';
+import { addSource, detectSources, enableSource, isSourceEnabled, loadSources, removeSource, saveSources } from './infrastructure/sources.js';
+import { renderSourceCapabilitiesText, sourceCapabilitiesView } from './application/source-capabilities.js';
+import { readCodex } from './adapters/sources/codex.js';
+import { readClaude } from './adapters/sources/claude.js';
+import { readJsonArray, readJsonlSourceFile, type GenericConfig, type GenericCursor } from './adapters/sources/generic.js';
+import { normalizeFeishuEvent } from './adapters/sources/feishu.js';
+import { startHookServer } from './transport/hook-server.js';
+import { claudeSettingsPath, installClaudeHooks, normalizeClaudeHook, uninstallClaudeHooks } from './adapters/integrations/claude.js';
+import { dshPluginInstalled, dshReplyHookUrls, installDshPlugin, normalizeDshEvent, uninstallDshPlugin } from './adapters/integrations/dsh.js';
+import { loadDaemonConfig, startAttentionDaemon } from './transport/daemon.js';
+import type { AttentionRequest, Form, Frame, LedgerEvent, PreparedAction, RegretKind } from './core/types.js';
 
-dotenv.config();
-dotenv.config({ path: join(process.env.HOZO_HOME ?? join(homedir(), '.hozo'), '.env') });
+if (process.argv[2] === 'start') ensureUserEnvTemplate();
+loadEnvFiles();
 function syncEnabledClaudeHooks(url: string, token: string): void {
   try {
     if (!isSourceEnabled('claude')) return;
@@ -82,7 +102,7 @@ function flag(name: string): string | undefined {
 }
 
 function allocations(ledger: Ledger): Array<Extract<LedgerEvent, { kind: 'allocation' }>> {
-  return ledger.all().filter((e): e is Extract<LedgerEvent, { kind: 'allocation' }> => e.kind === 'allocation');
+  return activeLedgerEvents(ledger.all()).filter((e): e is Extract<LedgerEvent, { kind: 'allocation' }> => e.kind === 'allocation');
 }
 
 function designLine(): string | undefined {
@@ -140,6 +160,11 @@ function saveCursor(cursor: Record<string, any>): void {
   writeFileSync(p, JSON.stringify(cursor, null, 2), 'utf8');
 }
 
+function assertRequestMutable(events: LedgerEvent[], id: string): void {
+  if (isArchivedUnit(events, id)) throw new Error('request is archived; archived records are not actionable: ' + id);
+  if (heldState(events).ids.has(id)) throw new Error('request is held/unreleased or read-only legacy; release it before this CLI mutation: ' + id);
+}
+
 async function main(): Promise<void> {
   if (cmd === 'version') {
     console.log(hozoVersion());
@@ -155,12 +180,34 @@ async function main(): Promise<void> {
       console.log(JSON.stringify({ applied: false, candidates: 0, repaired: [], skipped: [], note: ATTN_UNAVAILABLE_REASON }, null, 2));
       return;
     }
+    if (!attentionReadyForFrame(frame)) {
+      console.log(JSON.stringify({ applied: false, candidates: 0, repaired: [], skipped: [], note: BOOTSTRAP_FRAME_REASON }, null, 2));
+      return;
+    }
     const result = repairLegacyOutcomeAllocations(ledger, frame, { apply });
     console.log(JSON.stringify(result, null, 2));
     if (!apply && result.repaired.length > 0) console.error('dry run only; rerun with --yes to append the repair (the ledger is backed up first)');
     return;
   }
 
+  if (cmd === 'archive-legacy') {
+    const ledger = new Ledger(ledgerPath);
+    const plan = planLegacyLocalArchive({ ledger });
+    if (!args.includes('--yes')) {
+      console.log(JSON.stringify({ applied: false, ...plan }, null, 2));
+      if (plan.totalCount > 0) console.error('dry run only; rerun with --yes to append legacy_local_cleanup archive events (nothing is deleted)');
+      if (plan.blockedGroups.length > 0) console.error('blocked groups are excluded; resolve their blockers first');
+      return;
+    }
+    if (!plan.groups.length) {
+      console.log(JSON.stringify({ applied: false, nothingToArchive: true, blockedGroups: plan.blockedGroups.length }, null, 2));
+      return;
+    }
+    const result = confirmLegacyLocalArchive({ ledger, selectionHash: plan.selectionHash });
+    console.log(JSON.stringify({ applied: result.ok, planned: { totalCount: plan.totalCount, groups: plan.groups.length, blockedGroups: plan.blockedGroups.length }, result }, null, 2));
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
   if (cmd === 'domain') {
     const sub = args[1] ?? 'show';
     const dir = join(attentionDir(), 'frames');
@@ -208,9 +255,25 @@ async function main(): Promise<void> {
   if (cmd === 'report') {
     const days = Number(flag('days') ?? 7);
     const frame = loadFrame(framePath);
-    const report = buildReport(new Ledger(ledgerPath).all(), frame, Number.isFinite(days) ? days : 7);
+    const reportEvents = new Ledger(ledgerPath).all();
+    const report = buildReport(reportEvents, frame, Number.isFinite(days) ? days : 7, new Date(), heldState(reportEvents).ids);
     console.log(renderReport(report));
     if (args.includes('--json')) console.log(JSON.stringify(report, null, 2));
+    return;
+  }
+
+  if (cmd === 'replay' && !flag('id')) {
+    const frame = loadFrame(framePath);
+    const report = replayAllocations({ events: new Ledger(ledgerPath).all(), frame });
+    console.log(args.includes('--json') ? JSON.stringify(report, null, 2) : renderReplayReport(report));
+    return;
+  }
+
+  if (cmd === 'memory-calibrate' || cmd === 'memory-calibration') {
+    let frame: Frame | undefined;
+    try { frame = loadFrame(framePath); } catch { frame = undefined; }
+    const report = calibrateMemory({ events: new Ledger(ledgerPath).all(), frame, ledgerPath });
+    console.log(args.includes('--json') ? JSON.stringify(report, null, 2) : renderMemoryCalibrationReport(report));
     return;
   }
 
@@ -263,6 +326,7 @@ async function main(): Promise<void> {
     const id = flag('id');
     if (!id) throw new Error('--id is required');
     const ledger = new Ledger(ledgerPath);
+    assertRequestMutable(ledger.all(), id);
     const prepared = [...ledger.all()].reverse().find((e): e is Extract<LedgerEvent, { kind: 'prepared' }> => e.kind === 'prepared' && e.requestId === id);
     if (!prepared) throw new Error('no prepared draft for ' + id + '; run prepare --id ' + id);
     const result = proposeL2(id, prepared.prepared, flag('kind') ?? 'send_message', {
@@ -292,8 +356,10 @@ async function main(): Promise<void> {
     const id = flag('id');
     if (!id) throw new Error('--id is required');
     const ledger = new Ledger(ledgerPath);
-    const exists = ledger.all().some(e => e.kind === 'request_received' && e.request.id === id);
+    const resurfaceEvents = ledger.all();
+    const exists = resurfaceEvents.some(e => e.kind === 'request_received' && e.request.id === id);
     if (!exists) throw new Error('request not found: ' + id);
+    assertRequestMutable(resurfaceEvents, id);
     ledger.append({ kind: 'resurface', at: new Date().toISOString(), requestId: id });
     console.log('resurfaced: ' + id);
     return;
@@ -312,6 +378,7 @@ async function main(): Promise<void> {
     if (!id) throw new Error('--id is required');
     const ledger = new Ledger(ledgerPath);
     const events = ledger.all();
+    assertRequestMutable(events, id);
     const preparedEvent = [...events].reverse().find((e): e is Extract<LedgerEvent, { kind: 'prepared' }> => e.kind === 'prepared' && e.requestId === id);
     if (!preparedEvent) throw new Error('no prepared draft for ' + id + '; run prepare --id ' + id);
     const result = executeDraft(id, preparedEvent.prepared, DEFAULT_ACT_POLICY, ledger);
@@ -331,12 +398,14 @@ async function main(): Promise<void> {
     const level = flag('level') === 'detail' ? 'detail' : 'summary';
     const ledger = new Ledger(ledgerPath);
     const events = ledger.all();
+    assertRequestMutable(events, id);
     const rec = [...events].reverse().find((e): e is Extract<LedgerEvent, { kind: 'request_received' }> => e.kind === 'request_received' && e.request.id === id);
     const alloc = [...events].reverse().find((e): e is Extract<LedgerEvent, { kind: 'allocation' }> => e.kind === 'allocation' && e.allocation.requestIds.includes(id));
     if (!rec || !alloc) throw new Error('request not found: ' + id);
     const frame = loadFrame(framePath);
+    if (!attentionReadyForFrame(frame)) throw new Error(BOOTSTRAP_FRAME_REASON);
     const prepared = prepareRequest(rec.request, alloc.allocation, frame, level);
-    ledger.append({ kind: 'prepared', at: prepared.createdAt, requestId: id, prepared });
+    ledger.append({ kind: 'prepared', at: prepared.createdAt, requestId: id, prepared, frameRef: frameReference(frame) });
     console.log(prepared.content);
     return;
   }
@@ -346,22 +415,36 @@ async function main(): Promise<void> {
     if (!id) throw new Error('--id is required');
     const ledger = new Ledger(ledgerPath);
     const events = ledger.all();
+    assertRequestMutable(events, id);
     const requestEvent = events.find((e): e is Extract<LedgerEvent, { kind: 'request_received' }> => e.kind === 'request_received' && e.request.id === id);
     const allocationEvent = events.find((e): e is Extract<LedgerEvent, { kind: 'allocation' }> => e.kind === 'allocation' && e.allocation.requestIds.includes(id));
     if (!requestEvent || !allocationEvent) throw new Error('request not found: ' + id);
     const frame = loadFrame(framePath);
+    if (!attentionReadyForFrame(frame)) throw new Error(BOOTSTRAP_FRAME_REASON);
     const model = args.includes('--llm') ? judgeModel('prepare') : undefined;
-    const prepared = model
-      ? await prepareWithModel(requestEvent.request, allocationEvent.allocation, frame, model, attentionModelId('prepare'), ledger)
-      : prepareRequest(requestEvent.request, allocationEvent.allocation, frame);
-    ledger.append({ kind: 'prepared', at: prepared.createdAt, requestId: id, prepared });
+    let prepareExposure: { memoryIds: string[]; at: string } | undefined;
+    let prepared: PreparedAction;
+    if (model) {
+      prepared = await prepareWithModel(requestEvent.request, allocationEvent.allocation, frame, model, attentionModelId('prepare'), ledger, {
+        deferExposure: (memoryIds, at) => { if (memoryIds.length) prepareExposure = { memoryIds, at }; },
+      });
+      const liveFrame = loadFrame(framePath);
+      if (!attentionReadyForFrame(liveFrame)) throw new Error(isBootstrapFrame(liveFrame) ? BOOTSTRAP_FRAME_REASON : ATTN_UNAVAILABLE_REASON);
+    } else {
+      prepared = prepareRequest(requestEvent.request, allocationEvent.allocation, frame);
+    }
+    const prepareBatch: LedgerEvent[] = [];
+    if (prepareExposure) prepareBatch.push({ kind: 'memory_exposure', at: prepareExposure.at, requestId: id, stage: 'prepare', memoryIds: prepareExposure.memoryIds });
+    prepareBatch.push({ kind: 'prepared', at: prepared.createdAt, requestId: id, prepared, frameRef: frameReference(frame) });
+    ledger.appendAll(prepareBatch);
     console.log(prepared.content);
     return;
   }
 
   if (cmd === 'inbox') {
     const ledger = new Ledger(ledgerPath);
-    const events = ledger.all();
+    const allEvents = ledger.all();
+    const events = activeLedgerEvents(allEvents);
     const done = new Set(
       events
         .filter((e): e is Extract<LedgerEvent, { kind: 'acted' | 'delivery' | 'defer' }> => e.kind === 'acted' || e.kind === 'defer' || (e.kind === 'delivery' && !e.windowArrival))
@@ -384,7 +467,8 @@ async function main(): Promise<void> {
       const previous = latestAllocations.get(id);
       if (!previous || (e.allocation.revision ?? 0) >= (previous.revision ?? 0)) latestAllocations.set(id, e.allocation);
     }
-    const pending = [...latestAllocations.values()].filter(a => a.disposition === 'accept' && !done.has(a.requestIds[0])).map(a => ({ allocation: a }));
+    const excluded = heldState(allEvents).ids;
+    const pending = [...latestAllocations.values()].filter(a => isDeliverableAccept(a) && !done.has(a.requestIds[0]) && !excluded.has(a.requestIds[0])).map(a => ({ allocation: a }));
     if (args.includes('--json')) {
       console.log(JSON.stringify(pending.map(e => ({
         allocation: e.allocation,
@@ -433,9 +517,9 @@ async function main(): Promise<void> {
     const uiPortRaw = flag('ui-port') ?? process.env.HOZO_UI_PORT ?? '17348';
     const uiPort = Number(uiPortRaw);
     if (!Number.isInteger(uiPort) || uiPort < 0 || uiPort > 65535) throw new Error('invalid --ui-port: ' + uiPortRaw);
-    const daemon = await startAttentionDaemon({ token, port, framePath: process.env.HOZO_FRAME ?? (domainFlag ? framePath : undefined), ledgerPath, config, uiPort });
+    const daemon = await startAttentionDaemon({ token, port, framePath: process.env.HOZO_FRAME ?? (domainFlag ? framePath : undefined), ledgerPath, config, uiPort, maintainPolicies: true, scanFriction: true, ...(process.env.HOZO_POLICIES ? { policiesPath: process.env.HOZO_POLICIES } : {}) });
     writeFileSync(statePath, JSON.stringify({ token, port: daemon.handle.port, url: daemon.handle.url }, null, 2), 'utf8');
-    const userDir = join(homedir(), '.hozo');
+    const userDir = (process.env.HOZO_HOME ?? '').trim() || join(homedir(), '.hozo');
     mkdirSync(userDir, { recursive: true });
     writeFileSync(join(userDir, 'hook.json'), JSON.stringify({
       token,
@@ -447,6 +531,15 @@ async function main(): Promise<void> {
       ...dshReplyHookUrls(daemon.handle.url),
     }, null, 2), 'utf8');
     syncEnabledClaudeHooks(daemon.handle.url, token);
+    let stopping = false;
+    const shutdown = async (): Promise<void> => {
+      if (stopping) return;
+      stopping = true;
+      try { await daemon.close(); } catch { /* best-effort graceful stop */ }
+      process.exit(0);
+    };
+    process.once('SIGINT', () => { void shutdown(); });
+    process.once('SIGTERM', () => { void shutdown(); });
     if (cmd === 'start' && daemon.ui) {
       console.log('hozo: ' + daemon.ui.url);
       if (!args.includes('--no-open')) openUrl(daemon.ui.url);
@@ -479,12 +572,15 @@ async function main(): Promise<void> {
       token,
       port,
       onClaude: async (payload) => {
+        // The legacy hook-only server has no shared pending broker: never claim question hooks it cannot answer.
+        if (payload.hook_event_name === 'PreToolUse' || payload.hook_event_name === 'PostToolUse') return {};
+        if (payload.hook_event_name === 'PermissionRequest' && payload.tool_name === 'AskUserQuestion') return {};
         if (!isSourceEnabled('claude')) return;
         const request = normalizeClaudeHook(payload);
         if (!request) return;
         const frame = loadFrame(framePath);
         const ledger = new Ledger(ledgerPath);
-        await ingestRequest(request, frame, ledger);
+        await ingestRequest(request, frame, ledger, { frameNow: () => loadFrame(framePath) });
       },
       onDsh: async (payload) => {
         if (!isSourceEnabled('dsh')) return;
@@ -492,11 +588,11 @@ async function main(): Promise<void> {
         if (!request) return;
         const frame = loadFrame(framePath);
         const ledger = new Ledger(ledgerPath);
-        await ingestRequest(request, frame, ledger);
+        await ingestRequest(request, frame, ledger, { frameNow: () => loadFrame(framePath) });
       },
     });
     writeFileSync(statePath, JSON.stringify({ token, port: handle.port, url: handle.url }, null, 2), 'utf8');
-    const userDir = join(homedir(), '.hozo');
+    const userDir = (process.env.HOZO_HOME ?? '').trim() || join(homedir(), '.hozo');
     mkdirSync(userDir, { recursive: true });
     writeFileSync(join(userDir, 'hook.json'), JSON.stringify({
       token,
@@ -641,6 +737,18 @@ async function main(): Promise<void> {
       return;
     }
 
+    if (args[1] === 'capabilities') {
+      if (args.includes('--help')) {
+        console.log('usage: sources capabilities [--json]');
+        console.log('  evidence= is the static evidence/receipt type a capability can produce when available, not proof that a receipt exists; actual receipts come only from recorded source resolutions/acks.');
+        return;
+      }
+      const view = sourceCapabilitiesView();
+      if (args.includes('--json')) console.log(JSON.stringify(view, null, 2));
+      else process.stdout.write(renderSourceCapabilitiesText(view));
+      return;
+    }
+
     const file = loadSources();
     for (const d of detectSources(file)) {
       const cfg = file.sources[d.id];
@@ -677,11 +785,28 @@ async function main(): Promise<void> {
       judge: args.includes('--judge'),
       model: args.includes('--judge') ? judgeModel() : undefined,
       modelId: attentionModelId(),
+      frameNow: () => loadFrame(framePath),
       prepareModel: args.includes('--llm') ? judgeModel('prepare') : undefined,
       prepareModelId: attentionModelId('prepare'),
     });
     if (result.kind === 'merged') {
       console.log(JSON.stringify({ merged: true, into: result.into, requestId: result.requestId }, null, 2));
+      return;
+    }
+    if (result.kind === 'not_managed') {
+      console.log(JSON.stringify({ notManaged: true, requestId: result.requestId, boundary: result.boundary, ...(result.boundaryItem ? { boundaryItem: result.boundaryItem } : {}) }, null, 2));
+      return;
+    }
+    if (result.kind === 'held') {
+      console.log(JSON.stringify({ held: true, requestId: result.requestId, reason: result.reason }, null, 2));
+      return;
+    }
+    if (result.kind === 'archived') {
+      console.log(JSON.stringify({ archived: true, requestId: result.requestId }, null, 2));
+      return;
+    }
+    if (result.kind === 'abandoned') {
+      console.log(JSON.stringify({ abandoned: true, requestId: result.requestId }, null, 2));
       return;
     }
     console.log(JSON.stringify({ request: result.request, allocation: result.allocation, escapes: result.escapes, judge: result.judge }, null, 2));
@@ -719,6 +844,7 @@ async function main(): Promise<void> {
         judge: args.includes('--judge'),
         model: args.includes('--judge') ? judgeModel() : undefined,
         modelId: attentionModelId(),
+        frameNow: () => loadFrame(framePath),
         prepareModel: args.includes('--llm') ? judgeModel('prepare') : undefined,
         prepareModelId: attentionModelId('prepare'),
       });
@@ -747,6 +873,7 @@ async function main(): Promise<void> {
         judge: args.includes('--judge'),
         model: args.includes('--judge') ? judgeModel() : undefined,
         modelId: attentionModelId(),
+        frameNow: () => loadFrame(framePath),
         prepareModel: args.includes('--llm') ? judgeModel('prepare') : undefined,
         prepareModelId: attentionModelId('prepare'),
       });
@@ -782,6 +909,7 @@ async function main(): Promise<void> {
         judge: args.includes('--judge'),
         model: args.includes('--judge') ? judgeModel() : undefined,
         modelId: attentionModelId(),
+        frameNow: () => loadFrame(framePath),
         prepareModel: args.includes('--llm') ? judgeModel('prepare') : undefined,
         prepareModelId: attentionModelId('prepare'),
       });
@@ -807,7 +935,7 @@ async function main(): Promise<void> {
     let failed = 0;
     for (const request of requests) {
       try {
-        const result = await ingestRequest(request, frame, ledger, { judge: useJudge, model });
+        const result = await ingestRequest(request, frame, ledger, { judge: useJudge, model, frameNow: () => loadFrame(framePath) });
         if (result.kind === 'merged') merged++;
         else ingested++;
       } catch (error) {
@@ -820,14 +948,213 @@ async function main(): Promise<void> {
   }
 
   if (cmd === 'policy') {
+    if (args[1] === 'outcomes') {
+      const ledger = new Ledger(ledgerPath);
+      const outcomes = policyOutcomeStats(ledger.all());
+      if (args.includes('--json')) { console.log(JSON.stringify(outcomes, null, 2)); return; }
+      const fmt = (counts: Record<string, number>) => Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => key + '=' + value).join(', ') || '-';
+      console.log('policy outcomes（只读：hit → 请求后续状态，不代表因果或价值）');
+      const ids = Object.keys(outcomes.policies).sort();
+      if (ids.length === 0) console.log('no policy hits recorded');
+      for (const id of ids) {
+        const s = outcomes.policies[id];
+        console.log(id + ' | hits=' + s.hits + ' requests=' + s.requests + ' outcomeRequests=' + s.outcomeRequests + ' lastHit=' + (s.lastHit ?? '-') + ' | states=' + fmt(s.states) + ' | dispositions=' + fmt(s.dispositions) + ' | acted=' + s.actedRequests + ' ignored=' + s.ignoredRequests + ' archived=' + s.archivedRequests + ' | resolutions=' + fmt(s.resolutions) + ' | receipts=' + fmt(s.receipts));
+      }
+      return;
+    }
+    if (args[1] === 'maintain') {
+      const result = maintainPolicies({
+        libraryPath: process.env.HOZO_POLICIES ?? policiesPath(),
+        framePath,
+        ledgerPath,
+        stats: () => policyHitStats(new Ledger(ledgerPath).all()),
+        dryRun: args.includes('--dry-run'),
+      });
+      console.log('policy maintenance: ' + (result.actions.length ? result.actions.length + ' action(s)' : 'no changes') + (result.dryRun ? ' (dry run)' : ''));
+      for (const action of result.actions) console.log('  - ' + action.kind + ' ' + action.policyId + ' | ' + action.detail);
+      if (result.backups.length) console.log('backups: ' + result.backups.join(', '));
+      for (const warning of result.warnings) console.log('warning: ' + warning);
+      if (result.health?.issues.length) {
+        console.log('remaining health candidates: ' + result.health.issues.length + ' (semantic/behavior or pending-implementation issues are not auto-resolved)');
+        for (const issue of result.health.issues) console.log('  ! ' + issue.policyId + ' | ' + issue.kind + ' | ' + issue.detail);
+      }
+      return;
+    }
     const lib = loadPolicies(process.env.HOZO_POLICIES ?? policiesPath());
     const ledger = new Ledger(ledgerPath);
     const stats = policyHitStats(ledger.all());
+    let frame: Frame | undefined;
+    try { frame = loadFrame(framePath); } catch { /* health can still report library-only issues */ }
+    const confirmed = confirmedPolicyIds(frame);
+    const health = policyHealth(lib, frame, stats, new Date());
+    const effective = new Set(health.effective);
     console.log('library ' + lib.status + ' v' + lib.version + ' · ' + lib.policies.length + ' policies / ' + lib.invariants.length + ' invariants / ' + lib.constitutional.length + ' constitutional');
     for (const p of lib.policies) {
       const hit = stats[p.id];
-      console.log(p.id + ' | ' + p.status + ' | hits=' + (hit?.hits ?? 0) + ' | last=' + (hit?.lastHit ?? '-') + ' | ' + p.rule);
+      console.log(p.id + ' | ' + p.status + ' | confirmed=' + (confirmed.has(p.id) ? 'yes' : 'no') + ' | implemented=' + (IMPLEMENTED_POLICY_IDS.has(p.id) ? 'yes' : 'no') + ' | effective=' + (effective.has(p.id) ? 'yes' : 'no') + ' | hits=' + (hit?.hits ?? 0) + ' | last=' + (hit?.lastHit ?? '-') + ' | ' + p.rule);
     }
+    if (health.issues.length) {
+      console.log('health: ' + health.issues.length + ' issue candidate(s) — review, do not auto-change policy semantics');
+      for (const issue of health.issues) console.log('  ! ' + issue.policyId + ' | ' + issue.kind + ' | ' + issue.detail);
+    }
+    return;
+  }
+
+  if (cmd === 'dozing-cat') {
+    const sub = args[1] ?? 'list';
+    if (sub === 'list') {
+      let kind: 'solution' | 'constraint' | undefined;
+      const kindAt = args.indexOf('--kind');
+      if (kindAt >= 0) {
+        const rawKind = args[kindAt + 1];
+        if (rawKind !== 'solution' && rawKind !== 'constraint') throw new Error('--kind requires solution or constraint');
+        kind = rawKind;
+      }
+      const cards = listDozingCatCards(kind ? { kind } : {});
+      console.log('Dozing-cat Solution/Constraint Cards · read-only local index v' + DOZING_CAT_LIBRARY.schemaVersion + ' · extracted ' + DOZING_CAT_LIBRARY.extractedAt);
+      for (const card of cards) console.log(card.id + ' | ' + card.kind + ' | ' + card.source.maturity + ' | ' + card.title);
+      return;
+    }
+    if (sub === 'search') {
+      const query = args.slice(2).join(' ').trim();
+      if (!query) throw new Error('dozing-cat search <query>');
+      const cards = searchDozingCatCards(query);
+      console.log(cards.length + ' card(s) for "' + query + '"');
+      for (const card of cards) console.log(card.id + ' | ' + card.kind + ' | ' + card.title);
+      return;
+    }
+    if (sub === 'show') {
+      const id = args[2];
+      if (!id) throw new Error('dozing-cat show <id>');
+      const card = getDozingCatCard(id);
+      if (!card) throw new Error('unknown card: ' + id + ' (try: dozing-cat list)');
+      console.log(card.id + ' | ' + card.kind + ' | ' + card.title);
+      console.log('source: ' + card.source.path + ' · ' + card.source.maturity + ' · updated ' + card.source.sourceUpdated + (card.source.sourceStatus ? ' · ' + card.source.sourceStatus : ''));
+      console.log('summary: ' + card.summary);
+      console.log('use when:'); for (const item of card.useWhen) console.log('  + ' + item);
+      console.log('do not use when:'); for (const item of card.dontUseWhen) console.log('  - ' + item);
+      console.log('trigger: ' + card.parts.trigger);
+      console.log('executor: ' + card.parts.executor);
+      console.log('verifier: ' + card.parts.verifier);
+      console.log('notifier: ' + card.parts.notifier);
+      console.log('constraints:'); for (const item of card.constraints) console.log('  * ' + item);
+      console.log('failure modes:'); for (const item of card.failureModes) console.log('  ! ' + item);
+      console.log('degradation: ' + card.safeguards.degradation);
+      console.log('alert: ' + card.safeguards.alert);
+      console.log('idempotency: ' + card.safeguards.idempotency);
+      console.log('evidence: ' + card.evidence.maturity + (card.evidence.caveats.length ? ' — ' + card.evidence.caveats.join('; ') : ''));
+      console.log('hozo use:'); for (const item of card.hozoUse) console.log('  > ' + item);
+      if (card.hozoBoundary) console.log('hozo boundary: ' + card.hozoBoundary);
+      if (card.hozoDisposition) console.log('hozo disposition: ' + card.hozoDisposition.action + ' (' + card.hozoDisposition.at + ') ' + card.hozoDisposition.reason);
+      console.log('review: ' + card.review.status + ' by ' + card.review.reviewAt);
+      return;
+    }
+    if (sub === 'due') {
+      const daysRaw = flag('days');
+      const horizon = daysRaw === undefined ? 7 : Number(daysRaw);
+      if (!Number.isFinite(horizon) || !Number.isInteger(horizon) || horizon < 0) throw new Error('--days requires a non-negative integer');
+      const now = new Date();
+      const items = listDozingCatReviewQueue(now, horizon).filter(item => item.state !== 'ok');
+      if (args.includes('--json')) { console.log(JSON.stringify({ asOf: now.toISOString(), horizonDays: horizon, items }, null, 2)); return; }
+      console.log('Dozing-cat review queue（只读；不自动复审、不修改卡片） · horizon ' + horizon + ' day(s)');
+      if (items.length === 0) console.log('no cards due or upcoming');
+      for (const item of items) console.log(item.id + ' | ' + item.state + ' | reviewAt=' + item.reviewAt + (item.daysUntil === null ? ' | daysUntil=invalid' : ' | daysUntil=' + item.daysUntil) + ' | status=' + item.reviewStatus + ' | ' + item.title);
+      return;
+    }
+    if (sub === 'feed') {
+      const file = flag('file') ?? args[2];
+      if (!file) throw new Error('dozing-cat feed --file <Inbox/FEED.md> [--json]');
+      const preview = previewDozingCatFeed(file);
+      if (args.includes('--json')) console.log(JSON.stringify(preview, null, 2));
+      else {
+        console.log('Dozing-cat FEED preview（只读文件源，非实时入口） · ' + preview.file);
+        console.log('rows ' + preview.totalRows + ' · pending ' + preview.pendingRows + ' · requests ' + preview.requests.length);
+        for (const warning of preview.warnings) console.log('warning: ' + warning);
+        for (const request of preview.requests) console.log(request.id + ' | ' + request.class + '/' + request.priority + ' | ' + request.summary + (request.evidenceRefs?.[0] ? ' | ' + request.evidenceRefs[0] : ''));
+        console.log('gap: ' + preview.sourceGap);
+      }
+      return;
+    }
+    if (sub === 'outbox') {
+      const dir = dozingCatOutboxDir();
+      if (args.includes('--list')) {
+        const entries = listDozingCatOutbox(dir);
+        if (args.includes('--json')) console.log(JSON.stringify({ dir, entries }, null, 2));
+        else {
+          console.log('Dozing-cat feedback outbox（Hozo 本地待审，不自动写 Dozing-cat） · ' + entries.length + ' entry(s)');
+          for (const e of entries) console.log(e.id + ' | ' + e.status + '/' + e.review.status + ' | ' + e.title);
+          console.log('dir: ' + dir);
+        }
+        return;
+      }
+      const frictionId = flag('from-friction');
+      if (!frictionId) throw new Error('dozing-cat outbox --from-friction <frictionCardId> [--json] | --list [--json]');
+      const card = readFrictionCardFromOutbox(frictionOutboxDir(), frictionId);
+      const entry = buildDozingCatOutboxEntry(card, { at: new Date().toISOString() });
+      const synced = syncDozingCatOutbox(entry, dir);
+      if (args.includes('--json')) console.log(JSON.stringify({ path: synced.path, written: synced.written, unchanged: synced.unchanged, entry: synced.entry }, null, 2));
+      else console.log((synced.written ? 'queued' : 'unchanged') + ': ' + synced.path);
+      return;
+    }
+    throw new Error('dozing-cat commands: list [--kind solution|constraint] | show <id> | search <query> | due [--days N] [--json] | feed --file <FEED.md> [--json] | outbox --from-friction <frictionCardId> [--json] | outbox --list [--json]');
+  }
+
+  if (cmd === 'friction') {
+    const sub = args[1] ?? 'scan';
+    if (sub === 'automation') {
+      const dir = automationCandidatesDir();
+      if (args.includes('--list')) {
+        const candidates = listAutomationCandidates(dir);
+        if (args.includes('--json')) console.log(JSON.stringify({ dir, candidates }, null, 2));
+        else {
+          console.log('Automation candidate outbox（proposed，未执行） · ' + candidates.length + ' candidate(s)');
+          for (const c of candidates) console.log(c.id + ' | ' + c.status + ' | owner=' + c.owner + ' | confirm=' + c.confirmation.status + ' | ' + c.title);
+          console.log('dir: ' + dir);
+        }
+        return;
+      }
+      const cardId = flag('from-card');
+      if (!cardId) throw new Error('friction automation --from-card <frictionCardId> [--json] | --list [--json]');
+      const card = readFrictionCardFromOutbox(frictionOutboxDir(), cardId);
+      const candidates = buildAutomationCandidates(card, { at: new Date().toISOString() });
+      if (candidates.length === 0) throw new Error('no automation candidate template for ' + card.id + ' (' + card.kind + ')');
+      const synced = syncAutomationCandidateOutbox(candidates, dir);
+      if (args.includes('--json')) console.log(JSON.stringify({ dir: synced.dir, written: synced.written, unchanged: synced.unchanged, retained: synced.retained, candidates }, null, 2));
+      else console.log('automation candidates: ' + synced.written.length + ' written, ' + synced.unchanged.length + ' unchanged → ' + synced.dir);
+      return;
+    }
+    if (sub !== 'scan') throw new Error('friction commands: scan [--json] [--write] [--outbox] [--stale-minutes N] [--window-days N] [--min-repeats N] | automation --from-card <frictionCardId> [--json] | automation --list [--json]');
+    const positiveFlag = (name: string): number | undefined => {
+      const raw = flag(name);
+      if (raw === undefined) return undefined;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value <= 0) throw new Error('--' + name + ' must be a positive number');
+      return value;
+    };
+    const staleAfterMinutes = positiveFlag('stale-minutes');
+    const windowDays = positiveFlag('window-days');
+    const minRepeats = positiveFlag('min-repeats');
+    if (minRepeats !== undefined && minRepeats < 2) throw new Error('--min-repeats must be >= 2');
+    const feed = scanFrictionFeed(new Ledger(ledgerPath).all(), {
+      ...(staleAfterMinutes !== undefined ? { staleAfterMinutes } : {}),
+      ...(windowDays !== undefined ? { windowDays } : {}),
+      ...(minRepeats !== undefined ? { minRepeats } : {}),
+      now: new Date(),
+    });
+    if (args.includes('--write')) {
+      const feedPath = frictionFeedPath();
+      writeFrictionFeed(feed, feedPath);
+      if (args.includes('--json')) console.error('written: ' + feedPath);
+      else console.log('written: ' + feedPath);
+    }
+    if (args.includes('--outbox')) {
+      const synced = syncFrictionCardOutbox(feed, frictionOutboxDir());
+      const note = 'outbox: ' + synced.written.length + ' written, ' + synced.unchanged.length + ' unchanged, ' + synced.retained.length + ' retained → ' + synced.dir;
+      if (args.includes('--json')) console.error(note);
+      else console.log(note);
+    }
+    if (args.includes('--json')) console.log(JSON.stringify(feed, null, 2));
+    else console.log(renderFrictionFeed(feed));
     return;
   }
 
@@ -851,11 +1178,19 @@ async function main(): Promise<void> {
     if (!id) throw new Error('--id is required');
     if (!attentionModelReadiness().ready) throw new Error(ATTN_UNAVAILABLE_REASON);
     const ledger = new Ledger(ledgerPath);
+    assertRequestMutable(ledger.all(), id);
     const frame = loadFrame(framePath);
+    if (!attentionReadyForFrame(frame)) throw new Error(BOOTSTRAP_FRAME_REASON);
+    const exposureOut: { judge?: { memoryIds: string[]; at: string }; prepare?: { memoryIds: string[]; at: string } } = {};
     const out = await rejudgeById({
-      id, ledger, frame,
-      judge: (request) => judgeRequest(judgeModel('judge'), request, frame, attentionModelId('judge'), ledger),
-      ...(args.includes('--llm') ? { prepareLlm: (request, allocation) => prepareWithModel(request, allocation, frame, judgeModel('prepare'), attentionModelId('prepare'), ledger) } : {}),
+      id, ledger, frame, exposureOut,
+      readyNow: () => { try { return attentionReadyForFrame(loadFrame(framePath)); } catch { return false; } },
+      judge: (request) => judgeRequest(judgeModel('judge'), request, frame, attentionModelId('judge'), ledger, {
+        deferExposure: (memoryIds, at) => { if (memoryIds.length) exposureOut.judge = { memoryIds, at }; },
+      }),
+      ...(args.includes('--llm') ? { prepareLlm: (request, allocation) => prepareWithModel(request, allocation, frame, judgeModel('prepare'), attentionModelId('prepare'), ledger, {
+        deferExposure: (memoryIds, at) => { if (memoryIds.length) exposureOut.prepare = { memoryIds, at }; },
+      }) } : {}),
     });
     console.log(JSON.stringify({ id: out.id, judged: out.judged, allocation: out.allocation, prepared: out.prepared }, null, 2));
     return;
@@ -867,7 +1202,9 @@ async function main(): Promise<void> {
     const raw = flag('json') ?? (file ? readFileSync(file, 'utf8') : readFileSync(0, 'utf8'));
     const request = JSON.parse(raw) as AttentionRequest;
     const frame = loadFrame(framePath);
-    const judged = await judgeRequest(judgeModel('judge'), request, frame, attentionModelId('judge'), new Ledger(ledgerPath));
+    if (!attentionReadyForFrame(frame)) throw new Error(BOOTSTRAP_FRAME_REASON);
+    // The standalone judge command only prints a preview; it must not write memory exposure to the ledger.
+    const judged = await judgeRequest(judgeModel('judge'), request, frame, attentionModelId('judge'), new Ledger(ledgerPath), { deferExposure: () => {} });
     console.log(JSON.stringify(judged, null, 2));
     return;
   }
@@ -1038,6 +1375,7 @@ async function main(): Promise<void> {
     const id = flag('id');
     if (!id) throw new Error('--id is required');
     const ledger = new Ledger(ledgerPath);
+    assertRequestMutable(ledger.all(), id);
     const at = new Date().toISOString();
     if (cmd === 'act') {
       const events = ledger.all();
@@ -1065,7 +1403,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  console.error('unknown command: ' + cmd + ' (frame|inbox|digest|ingest|act|defer|trace|report|selfuse|domain)');
+  console.error('unknown command: ' + cmd + ' (frame|inbox|digest|ingest|act|defer|trace|report|selfuse|domain|policy|dozing-cat)');
   process.exit(1);
 }
 

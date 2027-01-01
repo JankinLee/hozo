@@ -1,7 +1,11 @@
 import type { Allocation, AttentionRequest, Distinction, Frame, LedgerEvent, ResolutionRecord } from './types.js';
-import { allocationDeliveryState, type DeliveryState } from './delivery-window.js';
+import { allocationDeliveryState, isGlanceState, type DeliveryState } from './delivery-window.js';
 import { resolveDistinction } from './distinction.js';
 import { terminalStates, type TerminalState } from './terminal-state.js';
+import { isNoAttention } from './allocation-semantics.js';
+import { isCodexTerminalResolution } from './codex-approval-outcomes.js';
+
+export { isGlanceState };
 
 /**
  * Positive, single-authority classification for the attention surface.
@@ -19,6 +23,7 @@ export type SurfaceBucket =
   | 'pausedByHozo'
   | 'deferredByUser'
   | 'digest'
+  | 'technical'
   | 'handled'
   | 'closed'
   | 'needsRepair';
@@ -40,6 +45,8 @@ export interface SurfaceContext {
   terminalWithoutInvalidAattn: Map<string, TerminalState>;
   /** Ledger positions: used to decide whether a pulledNow flag is newer than the last defer event. */
   lastDeferIndex: Map<string, number>;
+  /** Latest user defer's promised return time (only the latest defer counts). */
+  lastDeferUntil: Map<string, string>;
   lastAllocationIndex: Map<string, number>;
   delivered: Set<string>;
   surfaced: Set<string>;
@@ -68,16 +75,13 @@ export function isLocalYmd(value: string): boolean {
   return d.getFullYear() === y && d.getMonth() === mo - 1 && d.getDate() === da;
 }
 
-export function isGlanceState(ds: Pick<DeliveryState, 'kind'>, a: Pick<Allocation, 'form'>): boolean {
-  return ds.kind === 'glance' || (a.form === 'batch' && ds.kind === 'unscheduled');
-}
-
 export function buildSurfaceContext(events: LedgerEvent[], frame: Frame | undefined, now = new Date()): SurfaceContext {
   const distinctions = new Map<string, Distinction>();
   const latestResolution = new Map<string, ResolutionRecord>();
   const delivered = new Set<string>();
   const surfaced = new Set<string>();
   const lastDeferIndex = new Map<string, number>();
+  const lastDeferUntil = new Map<string, string>();
   const lastAllocationIndex = new Map<string, number>();
   for (let i = 0; i < events.length; i++) {
     const e = events[i];
@@ -85,7 +89,11 @@ export function buildSurfaceContext(events: LedgerEvent[], frame: Frame | undefi
     else if (e.kind === 'resolution') latestResolution.set(e.resolution.requestId, e.resolution);
     else if (e.kind === 'delivery') delivered.add(e.requestId);
     else if (e.kind === 'surfaced') surfaced.add(e.requestId);
-    else if (e.kind === 'defer') lastDeferIndex.set(e.requestId, i);
+    else if (e.kind === 'defer') {
+      lastDeferIndex.set(e.requestId, i);
+      if (e.until) lastDeferUntil.set(e.requestId, e.until);
+      else lastDeferUntil.delete(e.requestId);
+    }
     else if (e.kind === 'allocation') {
       const aid = e.allocation.requestIds[0];
       if (aid) lastAllocationIndex.set(aid, i);
@@ -95,7 +103,7 @@ export function buildSurfaceContext(events: LedgerEvent[], frame: Frame | undefi
   const invalidAattn = (e: LedgerEvent): boolean => e.kind === 'resolution' && e.resolution.by === 'a_attn' && e.resolution.status === 'succeeded' && e.resolution.authorization?.allowed !== true;
   const hasInvalid = events.some(invalidAattn);
   const terminalWithoutInvalidAattn = hasInvalid ? terminalStates(events.filter(e => !invalidAattn(e))) : terminal;
-  return { frame, now, todayLocal: localYmd(now), distinctions, terminal, terminalWithoutInvalidAattn, lastDeferIndex, lastAllocationIndex, latestResolution, delivered, surfaced };
+  return { frame, now, todayLocal: localYmd(now), distinctions, terminal, terminalWithoutInvalidAattn, lastDeferIndex, lastDeferUntil, lastAllocationIndex, latestResolution, delivered, surfaced };
 }
 
 export function classifySurfaceUnit(unit: SurfaceUnit, ctx: SurfaceContext): SurfaceClassification {
@@ -119,14 +127,34 @@ export function classifySurfaceUnit(unit: SurfaceUnit, ctx: SurfaceContext): Sur
     return { bucket: 'handled', wasShown };
   }
   if (t === 'ignored' || t === 'resolved' || t === 'delivered') return { bucket: 'closed', wasShown };
+  // A terminal Codex approval record (source item outcome, source-cleared request, explicit
+  // non-submission or unconfirmed outcome) is no longer an open user obligation: close the card.
+  if (r && isCodexTerminalResolution(r)) return { bucket: 'closed', wasShown };
+
+  // 1b. Active no-attention results are accepted but deliberately not delivered: listed as 无需关注.
+  // They need real autonomy evidence (self_heal / low_risk_decide) and are not terminal outcomes.
+  if (a.disposition === 'accept' && isNoAttention(a)) {
+    if (a.autonomy?.allowed === true
+      && (a.autonomy?.capability === 'self_heal' || a.autonomy?.capability === 'low_risk_decide')) return { bucket: 'digest', wasShown };
+    return { bucket: 'needsRepair', repairReason: 'no-attention-without-authority', wasShown };
+  }
 
   // 2. accept = an obligation that still belongs to you.
   if (a.disposition === 'accept') {
     // Precedence is ledger order: a pulledNow allocation only overrides deferred when that allocation
     // is newer than the last defer event. A later defer (which does not rewrite the allocation) wins.
     const pulledAfterDefer = !!a.pulledNow && (ctx.lastAllocationIndex.get(id) ?? -1) > (ctx.lastDeferIndex.get(id) ?? -1);
-    if (t === 'deferred' && !pulledAfterDefer) return { bucket: 'deferredByUser', wasShown }; // only a user `defer` event sets terminal=deferred
-    const ds = allocationDeliveryState(a, ctx.frame, ctx.now, t === 'open');
+    // A valid promised return time (defer.until, latest defer wins) returns the item as a user resurfaced it.
+    // Missing or invalid legacy until values never auto-return; the user must resurface explicitly.
+    const until = ctx.lastDeferUntil.get(id);
+    const untilMs = until ? Date.parse(until) : NaN;
+    const deferReturnDue = t === 'deferred' && !pulledAfterDefer && Number.isFinite(untilMs) && untilMs <= ctx.now.getTime();
+    if (t === 'deferred' && !pulledAfterDefer && !deferReturnDue) return { bucket: 'deferredByUser', wasShown }; // only a user `defer` event sets terminal=deferred
+    const userNow = t === 'open' || deferReturnDue;
+    // Machine/agent error states are read-only technical audit, not human obligations. A user's
+    // Defer stays deferredByUser above; a user's Pull now, Resurface or due promise claims it.
+    if (unit.request.kind === 'error' && !a.pulledNow && !userNow) return { bucket: 'technical', wasShown };
+    const ds = allocationDeliveryState(a, ctx.frame, ctx.now, userNow);
     if (ds.due) return { bucket: isGlanceState(ds, a) ? 'glance' : 'focus', deliveryState: ds, wasShown };
     if (ds.kind === 'missed') return { bucket: 'missed', deliveryState: ds, wasShown };
     if (ds.kind === 'deferred') return { bucket: 'pausedByHozo', deliveryState: ds, wasShown };

@@ -127,6 +127,35 @@ test('E5 core boundary: runtime imports from core/* stay inside core; type-only 
   assert.deepEqual(violations, []);
 });
 
+test('layer boundaries: dependencies point inward; production never imports the CLI or test helpers', () => {
+  const layers = ['core', 'application', 'adapters', 'infrastructure', 'transport'] as const;
+  const allowed: Record<(typeof layers)[number], Set<string>> = {
+    core: new Set(['core']),
+    infrastructure: new Set(['core', 'infrastructure']),
+    adapters: new Set(['core', 'infrastructure', 'adapters']),
+    application: new Set(['core', 'infrastructure', 'adapters', 'application']),
+    transport: new Set(['core', 'infrastructure', 'adapters', 'application', 'transport']),
+  };
+  const violations: string[] = [];
+  for (const layer of layers) {
+    for (const file of walk(join(ATTENTION, layer)).filter(f => !f.endsWith('.spec.ts'))) {
+      const relFile = relative(ATTENTION, file).replaceAll('\\', '/');
+      for (const use of moduleUses(file)) {
+        if (!use.spec.startsWith('.')) continue;
+        const target = resolvedTarget(file, use.spec);
+        const rel = relative(ATTENTION, target).replaceAll('\\', '/');
+        if (rel.startsWith('..')) {
+          if (layer === 'core') violations.push(relFile + ' -> outside core: ' + use.spec);
+          continue; // shared src modules are allowed outside core
+        }
+        const targetLayer = rel.split('/')[0];
+        if (!allowed[layer].has(targetLayer)) violations.push(relFile + ' -> ' + rel);
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
 test('E5 default entry: start/bin route to Hozo; frozen legacy REPL exits unless explicitly opted in', () => {
   assert.equal(pkg.scripts.start, 'tsx src/attention/cli.ts start');
   assert.equal(pkg.bin.hozo, 'scripts/hozo-entry.cjs');
@@ -141,7 +170,7 @@ test('E5 default entry: start/bin route to Hozo; frozen legacy REPL exits unless
   for (const old of ['index.ts', 'main.ts', 'repl.ts', 'bootstrap.ts', 'bootstrap.smoke.ts']) {
     assert.equal(existsSync(join(SRC, old)), false, 'old harness file still in src: ' + old);
   }
-  assert.ok(existsSync(join(SRC, 'attention', 'bootstrap.ts')));
+  assert.ok(existsSync(join(SRC, 'attention', 'application', 'bootstrap.ts')));
   const legacyIndex = join(ROOT, 'legacy', 'harness', 'index.ts');
   const index = readFileSync(legacyIndex, 'utf8');
   assert.match(index, /HOZO_LEGACY_REPL/);

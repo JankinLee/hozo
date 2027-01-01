@@ -14,9 +14,11 @@ Hozo 位于“请求你注意的人、智能体与工具”和“你有限的注
 - **本地可检查账本**：每个请求、判断、分配、区别/准备好的上下文、用户操作与回执都会追加到本地 JSONL 账本。无遥测、无云同步。
 - **来源集成**
   - **DSH**：接收会话事件以及真实的审批/问题，并通过按需启用的宿主插件提供**真实回复**（DSH `sessionController.prompt`、幂等请求 ID、与回合结束绑定的回执）。
-  - **Claude Code CLI**：接入 hooks/transcripts，并通过带保护的无头 `claude.exe --resume` 会话提供**真实回复**；使用显式权限参数并验证结果。
-  - 通用 JSON/JSONL 来源；只读 Codex transcript 适配器；AgentOS 只读决策交接（不伪造写回 API）。
-- **有边界的自主性**：0–3 级；只有 Judge 和 Prepare 都配置了可用真实模型时才默认使用 3 级。`actionGrants` 初始为空，因此来源操作仍需按能力显式授权。模型缺失、mock 或无效时，A_attn 会被禁用，请求会直接呈现给你，而不会套用确定性规则。
+  - **Claude Code CLI**：接入 hooks/transcripts，并通过带保护的无头 `claude.exe --resume` 会话提供**真实回复**；使用显式权限参数并验证结果。AskUserQuestion 提问可经 `PreToolUse`/`PostToolUse` hooks（matcher 仅 `AskUserQuestion`）回答：只有用户提交完整答案后 Hozo 才返回答案；同一进程收到匹配 `session_id + tool_use_id` 且 `tool_response.answers` 完全一致的 `PostToolUse` 才记录静态证据 `tool-executed`（来源工具带这些答案执行，不代表显式审批 ack、模型采纳答案或任务完成）。
+  - **Codex（审批 + 结构化提问 + 回复切片）**：只读 transcript 观察，加上只附着（attach-only）共享 app-server 的卡片。审批（`item/commandExecution/requestApproval` / `item/fileChange/requestApproval`）：用户显式「允许一次 / 拒绝」映射为 `accept` / `decline`，只由匹配的 `item/completed` 结果结算（`serverRequest/resolved` 单独不算成功）。结构化提问（`item/tool/requestUserInput`，Plan 模式或 Default 模式开启 `default_mode_request_user_input`）：只认领可见、非 secret、带选项的问题；用户显式回答（一个选项，或仅在来源设置 `isOther:true` 时输入自定义文本），Hozo 把 `{answers:{questionId:{answers:[value]}}}` 写回同一 JSON-RPC id。Codex 对提问不发出 `item/completed`，所以 Hozo 只记 `submitted`，随后以未确认的 `timeout`（`codex-answer-unconfirmed`）或 `returned_to_source` 终态化——绝不声称答案被采用或任务成功。Hozo 从不启动/停止 Codex daemon、不修改 Codex 配置/模式、不自动回答；`isSecret` 问题不认领。回复（`reply` 部分支持）：只对真实的 Codex transcript 回合结束卡（`task_complete` / `turn_aborted`）可回复；Hozo 把 rollout `session_meta.payload.id` 当作 app-server `thread.id`（没有该字段的旧卡片需要已附着线程的唯一 `sessionId` 映射，否则 fail-closed），要求来源已启用且 Hozo 实际已附着，用只读 `thread/read` 确认线程空闲（仅对未加载的既有线程调用 `thread/resume` 以加载/订阅，绝不 `thread/start`），然后只发送一次用户文本 `turn/start`。Codex 0.179.0 对活动回合的 `turn/start` 会把输入并入当前回合而不是拒绝，所以活动线程必须在发送前拒绝；Hozo 绝不用 `turn/steer`、不排队，也不把 `clientUserMessageId` 当幂等键。持久 `codex_reply` 记录只在收到匹配的 `turn/completed`（`threadId+turnId`，状态 `completed`）时从 `submitting → running → succeeded`；`failed`/`interrupted` 回合记为失败；超时、连接断开、daemon 关闭/重启、发送中停用来源、未知状态或返回的 turn id 在请求前已存在，都记为 `unconfirmed`，永不自动重试。只有已证明在回合开始前失败的记录（未附着、来源禁用、线程活动、映射/读取失败、turn/start 被显式 RPC 拒绝）才可由用户显式用同一 `replyId` 和同一正文重试。`succeeded` 只表示新回合结束，不代表任务已交付、已验证、模型采纳或来源回执。
+  - 通用 JSON/JSONL 来源；AgentOS 只读决策交接（不伪造写回 API）。
+- **默认信任路径**：完整的 `general` Frame 预设可直接使用，不需要先写完整契约（具体/手写 Frame 不会被改写）。Judge/Prepare 或 Frame 未就绪时，非阻塞来源事件只作为未处理的审计记录暂存——不产生确定性的 `now` 分配、预备草稿或注意力卡片；阻塞式审批/提问留在来源原生界面。就绪后 daemon 以有界批次先经 Judge/Prepare 评估并自动推进到正常生命周期（旧版暂存通过追加 revision + `held_transition` 收编；失败转为可见异常记录）；未就绪时仍可手动归档。
+- **有边界的自主性**：0–3 级；只有 Judge 和 Prepare 都配置了可用真实模型时才默认使用 3 级。`actionGrants` 初始为空，因此来源操作仍需按能力显式授权。模型缺失、mock 或无效时，Hozo 能力会被禁用，源事件暂存而不会套用确定性规则。模型配置按用户目录优先（`~/.hozo` 或 `HOZO_HOME`）、安装/exe 目录 fallback 发现；显式 `HOZO_CONFIG` 固定配置路径。
 - **校准与学习**：pull-now / ignore / defer / edit / undo 操作会反馈到本地记忆；提供按能力划分的暂缓、提案与复核；不会把记忆作为事实偷偷注入提示词。
 - **可观测性与引导**：Today / Outside / Observability / Settings；模型就绪引导（0/2 → 2/2）、Judge/Prepare span、路由原因、成本/延迟/历史。
 - **Windows x64 打包**：便携版与 NSIS 安装包；卸载时默认保留本地历史，并提供显式删除数据的选项。
@@ -78,16 +80,19 @@ pnpm package:portable
         └─ 审批 / 问题 / 回复 → 来源回执
 ```
 
-确定性规则只处理机制、幂等性、预算和安全门。语义分类由 LLM Judge 完成；Judge/Prepare 未配置时，Hozo 不会假装具备 A_attn 能力，而是把请求直接交给人类。模块与失败语义详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+实现按 `src/attention/` 下的 `core`（纯规则/类型）、`application`（判断、分配、记忆/自主、运行时）、`adapters`（来源、回复、模型）、`infrastructure`（账本、span、路径）和 `transport`（daemon、hook、UI）分层，并由测试强制导入边界。
+
+确定性规则只处理机制、幂等性、预算和安全门。语义分类由 LLM Judge 完成；Judge/Prepare 未配置（或 Frame 仍是占位）时，Hozo 不会假装已就绪，也不会把源事件变成注意力请求——它们先作为未处理记录暂存，就绪后由 A_hozo 评估并自动推进（旧版暂存追加 revision/transition 收编；失败转为 needs-repair 异常记录）。模块与失败语义详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 ## 已知限制 / 真实状态
 
 - **以 Windows x64 为主**；macOS/Linux 的打包与测试流程尚未验证。
+- **单机验证**：打包与干净 profile 检查目前只在一台 Windows 机器上完成；跨机器干净安装与外部用户验收仍未验证。
 - **尚未达到生产级加固**：使用 localhost UI/hooks 和本地 bearer token，不支持多用户或网络暴露。不要把 Hozo 的端口暴露到不可信网络。
-- **来源范围**：DSH 和 Claude Code CLI 具备真实回复路径；AgentOS 因没有公开的决策写回 API 而保持只读；Codex 为只读；飞书接入目前仍是规范化器/测试夹具，尚未接入实时链路。
-- **尚无统一适配器市场**：DSH 与 Claude 使用独立传输；统一 manifest/能力协议属于后续工作。
-- **结构债务**：`src/attention` 仍包含许多位于同一目录的应用/传输模块；按职责拆分（core / application / adapters / transport）已列入计划。外层的 `src/model`、`src/memory/search`、`src/trace`、`src/usage` 与 agent loop 会被复用，而不是重新实现全部能力。
-- **回执**：`accepted` 不等于成功。DSH 的成功要等后续回合结束；Claude 的成功要与经过验证的 stream-json result 行绑定。超时/未知状态会显示为未确认，并且不会自动重试。
+- **来源范围**：DSH 和 Claude Code CLI 具备真实回复路径；AgentOS 因没有公开的决策写回 API 而保持只读；Codex 具备 transcript 观察、只附着的共享 app-server 命令/文件变更审批写回、结构化提问回答与 transcript 回合结束卡回复（部分支持；`succeeded` 只表示关联的新回合已结束；独立回执仍未支持；提问答案采用与回复采用都未确认）；飞书接入目前仍是规范化器/测试夹具，尚未接入实时链路。
+- **尚无统一适配器市场**：DSH、Claude 与 Codex 仍使用独立传输。只读能力矩阵 manifest（`src/attention/core/source-capabilities.ts`，通过 `/api/status.sourceCapabilities`、`pnpm attention sources capabilities [--json]` 与 Settings → Sources 发布或展示）声明每个来源的观察/审批/提问/回复/回执支持度、接入条件（包括 DSH 能力级 opt-in、Codex observe 的 transcript 路径存在、Codex approval/question 需要运行中的共享 app-server 控制 socket 与 Hozo 的实时附着、Claude CLI 存在且版本 ≥ 2.1.259）、证据级别与宿主限制。Codex 审批为 `partial`：只附着、多客户端先答者胜、`serverRequest/resolved` 非成功；Codex 提问为 `partial`：静态证据类型 `request-resolved`（无 `item/completed`，resolved 只清 pending、不证明答案被采用）、需声明 `experimentalApi`、Plan 或 Default+feature 模式前提（Hozo 无法确认也绝不修改 Codex 配置/模式）、`isSecret` fail-closed 不认领、单答与 `isOther` 自定义门控、无采用/交付证明。Codex 回复同样为 `partial`，要求来源启用 + 控制 socket + Hozo 实时附着，静态证据类型 `turn-outcome`（与 turn/start 返回的 threadId+turnId 匹配的真实 `turn/completed`：只证明「回合结束」，不证明交付、验证或模型采纳）；限制包括只对 transcript 回合结束卡、只对既有线程（不 `thread/start`）、仅显式用户动作、空闲检查非原子（0.179.0 会把活动回合的 `turn/start` 输入并入当前回合；Hozo 发送前拒绝且不 steer/不排队）、不自动重试（仅发前失败可用同一 replyId+正文显式重试）、正文不可变、任何不确定都记未确认、回合结束不等于交付；回执仍为不支持。矩阵只在 daemon 报告已附着时把审批/提问/回复标为可用；它只用于呈现，统一写回协议/适配器市场仍属于后续工作。
+- **结构**：`src/attention` 已按 core、application、adapters、infrastructure、transport 分层，并由测试强制导入边界；外层的 `src/model`、`src/memory/search`、`src/trace`、`src/usage` 与 agent loop 会被复用，而不是重新实现全部能力。
+- **回执**：`accepted` 不等于成功。DSH 的成功要等后续回合结束；Claude 的成功要与经过验证的 stream-json result 行绑定。Claude AskUserQuestion 的回答先记为 `submitted`；只有同一进程内、5 分钟证据窗口内收到匹配的 PostToolUse 才升级为 `succeeded` + `tool_executed` 回执（TTL 过期、daemon 重启、匹配失败或缺失证据都不会升级），且该回执只证明来源工具带这些答案执行，不代表模型采纳答案或任务完成。超时/未知状态会显示为未确认，并且不会自动重试。Claude AskUserQuestion 在交互 TUI 可用；非交互 `-p` 需要 permission host（如 `--permission-prompt-tool`，`--permission-prompts none` 会移除），subagent 不可用，Hozo 不改变 Claude 启动参数。Codex 审批在 accept/decline 写入连接后先记 `submitted`，只由匹配的 `item/completed` 状态结算（`codex-approved-item-completed` 表示来源执行了已批准的项，不代表任务交付；`codex-declined-item-declined` 表示来源拒绝了该操作）；相反/失败状态、回合结束而无该项结果、连接断开与明确 TTL 都记为失败/超时或未确认，绝不写成功；`serverRequest/resolved` 只表示来源清除了 pending 请求。上一进程遗留的 `submitted` Codex 审批会在重启时（以及通用 sweep 兜底）终态化为 `timeout` + `codex-outcome-unconfirmed`，关闭卡片并解除归档阻塞，绝不升级为成功。Codex 结构化提问同样诚实：回答写入成功后只记 `submitted`（verb `answer`、by `user`、无答案文本的 `choice`、无回执）；`serverRequest/resolved`（或回合结束、连接断开、明确 TTL、daemon 重启）将其终态化为 `timeout` + `codex-answer-unconfirmed`（未写回时则 `returned_to_source`：`codex-question-cleared` / `codex-answer-not-submitted` / `codex-connection-lost`）。答案文本绝不进入 ledger/summary/evidence/日志/错误；真实 host 可能在下一轮模型输入中消费答案，但 Hozo 观察不到也绝不声称模型已采用。Codex 回复同样诚实：`succeeded` 只表示关联的新回合以 `turn/completed` 状态 `completed` 结束（UI 文案明确「回合结束；不代表工作已交付验证」）；`failed`/`interrupted` 回合记为 `failed`；`unconfirmed` 记录（超时、断连、重启、发送中停用来源、未知状态、输入被并入其他回合）是终态，永不自动重试。回复正文是用户主动输入，按 DSH/Claude 回复同样存入回复记录；审批/提问答案 payload 绝不混入。
 - **无遥测 / 无云同步**：除非你明确发送来源回复，本地数据都只保存在磁盘上。
 - **本地安装包未签名**：默认没有代码签名证书，因此 Windows 可能显示 SmartScreen 提示。在正式发布渠道分发前，请先签署发布产物。
 - 部分历史设计文档有意归档在公开快照之外；旧草稿中的链接可能指向这里不存在的私有笔记。

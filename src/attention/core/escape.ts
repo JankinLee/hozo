@@ -1,6 +1,4 @@
-import type { Allocation, AttentionRequest, AutonomyCalibration, Frame } from './types.js';
-import { autonomyAudit } from './autonomy.js';
-import { isPolicyConfirmed } from './policy-gate.js';
+import type { AttentionRequest, Frame } from './types.js';
 
 export type EscapeType = 'decision' | 'task' | 'verification' | 'analysis' | 'status' | 'attribution' | 'boundary';
 
@@ -41,7 +39,7 @@ export function detectEscapes(request: AttentionRequest, frame: Frame): EscapeHi
     hits.push({ type: 'analysis', reason: '长文本但无 grounds：可能在倾倒原始信息' });
   }
   if (request.kind === 'status' || /(状态|进度)\s*更新|进度\s*\d+\s*%|每\s*\d+\s*(分钟|小时|天).{0,8}(同步|更新|播报)/.test(text)) {
-    hits.push({ type: 'status', reason: '状态同步型请求：可吸收为摘要，不单独打扰' });
+    hits.push({ type: 'status', reason: '状态同步型请求：无需关注，不单独打扰' });
   }
   if (request.kind === 'error' && !request.rootCause) {
     hits.push({ type: 'attribution', reason: '错误无根因 / 下一动作' });
@@ -52,41 +50,5 @@ export function detectEscapes(request: AttentionRequest, frame: Frame): EscapeHi
   return hits;
 }
 
-export function applyEscapes(request: AttentionRequest, allocation: Allocation, hits: EscapeHit[], frame: Frame | undefined, calibration: AutonomyCalibration): Allocation {
-  if (hits.length === 0) return allocation;
-  const selfHealAudit = autonomyAudit(frame, 'self_heal');
-  const rejectAudit = autonomyAudit(frame, 'reject_pseudo');
-  const selfHealHold = calibration.held.find(h => h.capability === 'self_heal');
-  const rejectHold = calibration.held.find(h => h.capability === 'reject_pseudo');
-  const selfHealAutonomy = { ...selfHealAudit, allowed: selfHealAudit.allowed && !selfHealHold };
-  const rejectAutonomy = { ...rejectAudit, allowed: rejectAudit.allowed && !rejectHold };
-  if (request.irreversible) {
-    return { ...allocation, disposition: 'accept', form: 'now', visibility: 'surfaced', reason: allocation.reason + ' | escape guard: irreversible' };
-  }
-  const types = new Set(hits.map(h => h.type));
-  const denied = (audit: ReturnType<typeof autonomyAudit>, hold?: { memoryId: string }): Allocation => {
-    if (!hold && allocation.autonomy?.allowed) return allocation;
-    const out: Allocation = { ...allocation, autonomy: { ...audit, allowed: false } };
-    if (hold) {
-      out.calibration = {
-        held: [...new Set([...(allocation.calibration?.held ?? []), audit.capability])],
-        memoryIds: [...new Set([...(allocation.calibration?.memoryIds ?? []), hold.memoryId])],
-      };
-      out.reason = 'calibration hold (' + hold.memoryId + '): present for human';
-    }
-    return out;
-  };
-  if (types.has('task')) {
-    const taskHold = selfHealHold && selfHealAudit.allowed && isPolicyConfirmed(frame, 'P-ATTN-03') ? selfHealHold : undefined;
-    if (!selfHealAutonomy.allowed || !isPolicyConfirmed(frame, 'P-ATTN-03')) return denied(selfHealAutonomy, taskHold);
-    return { ...allocation, disposition: 'accept', release: 'self_heal', execution: 'delegate', form: 'defer', visibility: 'listed', autonomy: selfHealAutonomy, reason: 'escape: task — delegate (no self-exec tool yet)' };
-  }
-  if (types.has('status')) {
-    const statusHold = selfHealHold && selfHealAudit.allowed && isPolicyConfirmed(frame, 'P-ATTN-02') ? selfHealHold : undefined;
-    if (!selfHealAutonomy.allowed || !isPolicyConfirmed(frame, 'P-ATTN-02')) return denied(selfHealAutonomy, statusHold);
-    return { ...allocation, disposition: 'absorb', release: 'self_heal', execution: 'n/a', form: 'defer', visibility: 'absorbed', autonomy: selfHealAutonomy, reason: 'escape: status' };
-  }
-  const effectiveRejectHold = rejectHold && rejectAudit.allowed && isPolicyConfirmed(frame, 'P-ATTN-06') ? rejectHold : undefined;
-  if (!rejectAutonomy.allowed || !isPolicyConfirmed(frame, 'P-ATTN-06')) return denied(rejectAutonomy, effectiveRejectHold);
-  return { ...allocation, disposition: 'return', release: 'self_heal', execution: 'n/a', form: 'defer', visibility: 'absorbed', autonomy: rejectAutonomy, reason: 'escape: ' + [...types].join(',') };
-}
+// Detection is audit-only. Disposition changes must come from the Judge,
+// confirmed policies and human hard boundaries, never from phrase matches.

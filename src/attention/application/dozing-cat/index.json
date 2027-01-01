@@ -1,0 +1,483 @@
+{
+  "schemaVersion": 1,
+  "library": "dozing-cat",
+  "readOnly": true,
+  "extractedAt": "2026-12-30",
+  "sourceRepo": "Dozing-cat",
+  "extractionNote": "Dozing-cat 原页是事实来源宿主；本索引是供 Hozo 离线只读检索的派生摘要，不替代原页，不自动改写 wiki；四部件（trigger/executor/verifier/notifier）与三件套按 Hozo 复用做了规范化，不是来源页的逐字转录。更新需重新派生并经人工审核。review.status=indexed 只表示已收录，不表示已验证或批准。",
+  "cards": [
+    {
+      "id": "dc-automation-pipeline",
+      "kind": "solution",
+      "title": "Automation Pipeline：触发器 + 执行体 + 验证器 + 通知器",
+      "summary": "可无人值守的自动化 = trigger / executor / verifier / notifier；全自动不等于不出错，而是失败时能降级、告警、幂等兜住；就绪依赖需受控真实调用验证，配置存在≠可用。",
+      "source": {
+        "repository": "Dozing-cat",
+        "path": "wiki/patterns/automation-pipeline.md",
+        "pageType": "pattern",
+        "maturity": "Seed",
+        "sourceCreated": "2026-11-05",
+        "sourceUpdated": "2026-12-30",
+        "sha256": "1a9f6b12b546d2655f444e77493732d78c8097e06f24f9c62c77617f50aeace9"
+      },
+      "useWhen": [
+        "流程已经手动跑通、重复且成功标准可机器判定",
+        "副作用可逆或可通过幂等/去重控制",
+        "需要无人值守运行，且失败能通知到负责人"
+      ],
+      "dontUseWhen": [
+        "成功标准依赖语气、品牌、价值取舍等无法机器表达的判断（应保留人工）",
+        "动作涉及来源权限、不可逆外部发送、删除或金钱（权限门必须保留）",
+        "流程本身可能不值得自动化；目标驱动终态不可机器判定时不要全自动"
+      ],
+      "parts": {
+        "trigger": "时间（cron/loop）、事件（hook/webhook/headless）或目标（goal + 动态 loop）；必须处理上限、过期和重复触发。",
+        "executor": "通常是 Skill 或有输入/输出契约的有界执行体；只做被授权的事。",
+        "verifier": "业务不变量、日期、空结果、幂等；验证器本身也需要阳性对照或抽样复核。",
+        "notifier": "正常摘要；执行失败、验证失败、该跑没跑必须告警到人；控制频率以防告警疲劳。"
+      },
+      "constraints": [
+        "验证失败必须降级/挂起并保留产出，不自动修改后继续",
+        "权限/不可逆动作的留人原因与判断/品味不同，不能用更强模型替代授权门",
+        "验证器只能检查它能表达的东西；验证器越厚，自动化成本越高",
+        "就绪依赖需受控真实调用探针；认证/额度/网络失败按失败处理并告警，不能当作 ready"
+      ],
+      "failureModes": [
+        "静默失败（该跑没跑、验证失败无人知）",
+        "验证器盲区或验证器自身出错",
+        "告警疲劳导致真正异常被忽略",
+        "重跑产生重复副作用",
+        "权限门被误当作“机器化不够”而被绕过"
+      ],
+      "safeguards": {
+        "degradation": "验证失败或不确定时保留产出、暂停发送/执行，退回半自动或挂起等人审。",
+        "alert": "失败、验证失败、错过运行都要通知负责人；告警需限频/聚合。",
+        "idempotency": "用唯一键/去重表/执行记录保证重跑不产生额外副作用。"
+      },
+      "evidence": {
+        "maturity": "Seed",
+        "caveats": [
+          "来源为单一实践者课程案例，样本 N=1",
+          "“目标驱动最不成熟”是作者判断，与 Dozing-cat 其他页记录的定时 Agent 能力可能因产品/版本不同而冲突"
+        ]
+      },
+      "hozoUse": [
+        "g2 自动化候选的必需部件清单",
+        "来源侧自动化与验证/通知/失败回退设计",
+        "判断一个 Friction Card 是否已具备自动化条件",
+        "就绪守卫：真实调用探针与配置存在分离，失败回退到安全态"
+      ],
+      "hozoBoundary": "Hozo 只能建议或运行自己有界策略内的动作；来源授权、回执与执行仍归来源。",
+      "review": {
+        "status": "indexed",
+        "reviewAt": "2027-01-13"
+      }
+    },
+    {
+      "id": "dc-workflow-sedimentation",
+      "kind": "solution",
+      "title": "Workflow Sedimentation：先小闭环，再固化，最后自动化",
+      "summary": "从真实、重复、痛的手动流程开始；固化价值 ≈ 重复次数 × 单次耗时 × 流程稳定度；跳跃到全自动容易翻车；资产需要复审与退役。",
+      "source": {
+        "repository": "Dozing-cat",
+        "path": "wiki/patterns/workflow-sedimentation.md",
+        "pageType": "pattern",
+        "maturity": "Seed",
+        "sourceCreated": "2026-11-05",
+        "sourceUpdated": "2026-11-05",
+        "sha256": "22f446437fb46d12b74034fd42c95ebddee429a2c513824469f45664a599dcc4"
+      },
+      "useWhen": [
+        "已有一个真实、重复、且痛点可描述的手动闭环",
+        "流程稳定、判断标准已被实践校准，适合固化",
+        "需要用“手动 → Skill → 半自动 → 全自动”的阶梯决定下一步"
+      ],
+      "dontUseWhen": [
+        "低频、高变异、每次风险点不同的流程（如一次性迁移）",
+        "还没手动跑过，不知道筛选标准或哪些节点必须留人",
+        "把“自动化”当作第一选择，而流程本身应先删除或简化"
+      ],
+      "parts": {
+        "trigger": "先量化重复次数、单次耗时与稳定度；达到阈值后再考虑下一步固化，而不是先搭系统。",
+        "executor": "把当前手动流程固化为 Skill/有界脚本，关键节点保留人工确认；再逐步半自动化。",
+        "verifier": "对照手动阶段的判断标准与样本验证自动化结果，并定期复审流程是否已变化。",
+        "notifier": "变更/固化/退役时告知负责人；在流程不稳定或资产过期时提示复审，不静默沿用。"
+      },
+      "constraints": [
+        "先质疑需求、删除与简化，再自动化",
+        "不要跳级；关键节点的人工确认要保留到有证据证明可机器化",
+        "资产可以复利但不会不过期；需要维护和退役"
+      ],
+      "failureModes": [
+        "自动化一个本不该存在或尚未验证的流程",
+        "跳过手动/Skill 阶段，判断标准不成熟",
+        "旧 Skill/规则随工具或流程变化而过时，却继续被默认执行",
+        "把例外处理重新变回人工，看似自动化实则转移成本"
+      ],
+      "safeguards": {
+        "degradation": "自动化证据不足或流程发生变化时，退回手动/半自动并重新评估。",
+        "alert": "流程稳定度下降、资产长期未复审或被新流程替代时，产生修订/退役候选。",
+        "idempotency": "固化后的步骤需可重复运行；重试不应造成重复外部副作用。"
+      },
+      "evidence": {
+        "maturity": "Seed",
+        "caveats": [
+          "来源为单一实践者课程，样本 N=1；“跳级基本翻车”是经验法则，不可证伪",
+          "来源中“资产不会过期”与 Dozing-cat 的遗忘/退役框架冲突，本卡采用后者修正"
+        ]
+      },
+      "hozoUse": [
+        "决定哪些摩擦/自动化候选现在值得做、哪些先只记录",
+        "为 Hozo 的自动化和方案退役提供成熟度门",
+        "避免“为自动化而自动化”的注意力浪费"
+      ],
+      "hozoBoundary": "成熟度由证据决定，不由文件存在决定；没有真实使用记录的卡片不升格为运行规则。",
+      "review": {
+        "status": "indexed",
+        "reviewAt": "2027-01-13"
+      }
+    },
+    {
+      "id": "dc-decision-first",
+      "kind": "constraint",
+      "title": "Decision First：事实归 Agent，决策归 owner",
+      "summary": "事实可查（代码、环境、依赖），决策是价值/取舍/边界，必须由人确认；未确认的决定不能让 spec/plan/policy 单向放大。",
+      "source": {
+        "repository": "Dozing-cat",
+        "path": "wiki/patterns/decision-first.md",
+        "pageType": "pattern",
+        "maturity": "Seed",
+        "sourceCreated": "2026-11-05",
+        "sourceUpdated": "2026-11-05",
+        "sha256": "1700e0647c8d6a6e94f97cc110525a9b13d160b90139541fa80d8d3710e96e3b"
+      },
+      "useWhen": [
+        "任何 spec、plan、自动化候选、policy 或语义变更包含未经确认的取舍",
+        "需要在“事实侦察”和“决策拍板”之间划清责任",
+        "多个选项各有权衡，需要明确记录选择及后果"
+      ],
+      "dontUseWhen": [
+        "纯事实查询（代码、环境、依赖）且不涉及取舍",
+        "探索型任务中决策只能在执行中涌现时，过早写死 spec 会锁死方向",
+        "不能把“需要确认”当作不行动的借口；不涉语义的已确认范围内工作仍应推进"
+      ],
+      "parts": {
+        "trigger": "发现 plan/spec/policy/自动化规则要编码一个无法从事实推导的选择时。",
+        "executor": "Agent 只负责搜集事实、摆出选项与推荐；owner（或明确受托者）拍板并记录决策。",
+        "verifier": "检查决策记录是否存在且与当前实现一致；未确认的决策保持阻塞，不被猜测填充。",
+        "notifier": "把开放决策（选项、后果、推荐）呈现给 owner；等待确认，不静默代替。"
+      },
+      "constraints": [
+        "未确认的决策不能进入规则、权限、policy 或自动化执行",
+        "决策记录要包含背景、选项、选择、后果与复审条件",
+        "不要用 AI 生成的 spec 掩盖事实不足或决策缺位"
+      ],
+      "failureModes": [
+        "AI 在信息不足时替人做决定并被写进 plan",
+        "错误 spec 沿 plan→tickets 单向放大",
+        "决策记录膨胀为文档噪音（只有重大/值得留存的才写 ADR）",
+        "决策归属不清，owner 无法追责或复审"
+      ],
+      "safeguards": {
+        "degradation": "决策未确认 → 停在候选/草案，不执行语义变更。",
+        "alert": "开放决策以清单呈现给 owner；到期未确认时保持可见。",
+        "idempotency": "同一决策只记录一次（稳定 id），修订通过新版本/新决策记录。"
+      },
+      "evidence": {
+        "maturity": "Seed",
+        "caveats": [
+          "事实/决策二分是作者提炼的框架，不是学术定义",
+          "假设用户有足够判断力；探索型任务中决策可能逐步涌现，不能全部前置",
+          "与 Dozing-cat 既有 spec-driven-development 的张力由“输入条件”解释，不是绝对对立"
+        ]
+      },
+      "hozoUse": [
+        "g2 中 policy/自动化/Frame 语义变更的 owner 确认门",
+        "Friction Card 转化为自动化候选时必须列明待确认决策",
+        "避免自动化代替 owner 扩大权限"
+      ],
+      "hozoBoundary": "owner 未确认前，Hozo 只能呈现候选和事实，不能把候选写成生效规则。",
+      "review": {
+        "status": "indexed",
+        "reviewAt": "2027-01-13"
+      }
+    },
+    {
+      "id": "dc-friction-as-signal",
+      "kind": "solution",
+      "title": "Friction as Signal：反复摩擦要改结构，不只补症状",
+      "summary": "操作性摩擦是系统演进的信号；同类摩擦第三次发生应重新设计承载它的结构；被动检测会被“正常化”，需要主动假设复检；摩擦分四层、各有正确消费端。",
+      "source": {
+        "repository": "Dozing-cat",
+        "path": "wiki/concepts/friction-as-signal.md",
+        "pageType": "concept",
+        "maturity": "Tree",
+        "sourceCreated": "2026-07-08",
+        "sourceUpdated": "2026-07-08",
+        "sha256": "f9b4dcb780149f07c2f3ca7d75ec778586487d6fc85e443a4335bfb04e4749af"
+      },
+      "useWhen": [
+        "同类摩擦重复出现（三次法则）或局部修复后问题复发",
+        "怀疑缺口在结构（缺写入者/消费者/验证器/宿主），而非单次执行疏忽",
+        "需要把 ledger、回执失败、缺失回执、审查发现转成可验证的摩擦候选"
+      ],
+      "dontUseWhen": [
+        "单次一次性异常，尚无可重复证据（先记录为观察，不改结构）",
+        "外部来源的瞬时故障或已确认无关的噪音",
+        "借“结构性重写”绕过 owner 语义确认或安全边界"
+      ],
+      "parts": {
+        "trigger": "从真实输入中重复计数/聚类摩擦（ledger、来源结果/失败、缺失回执、人的延迟/忽略、审查发现）；也做定期主动复检。",
+        "executor": "先做事实归因与候选结构修改；涉及语义/权限的修改由 owner 决定后执行。",
+        "verifier": "验证结构缺口是否被补上、是否留有写入者+消费者+验证器，并观察下一轮是否复发（前后对比）。",
+        "notifier": "输出 Friction Card：频率、证据、注意力成本、最小验证、风险与处置候选；不静默自动改规则。"
+      },
+      "constraints": [
+        "不要把反复出现的例外继续用增加规则掩盖",
+        "必须有可核对的证据与重复频次；一次不代表结构性缺口",
+        "设计假设需要主动复检，不能只依赖“人恰好发现”",
+        "摩擦候选不是生效规则；语义/权限变更仍需 owner 确认"
+      ],
+      "failureModes": [
+        "把摩擦当一次性维护处理，重复缺口被忽略",
+        "正常化/Goblin 效应：缺陷在两三次迭代后不再被看见",
+        "从一次偶发过度概括为结构问题，误伤正常流程",
+        "摩擦收集依赖人主动提交，缺乏自动来源（Feedbox-like）而长期沉默"
+      ],
+      "safeguards": {
+        "degradation": "证据不足时只保留观察记录，不执行结构改造；候选等待人审。",
+        "alert": "重复摩擦、过期复审、长期未使用方案应主动进入候选队列并可见。",
+        "idempotency": "同一摩擦类/时间窗合并去重，避免重复制造注意力负担。"
+      },
+      "evidence": {
+        "maturity": "Tree",
+        "caveats": [
+          "定义宿主与 Truth 源为 Dozing-cat 的 SCHEMA/Methodology，本页是跨系统综合；如有冲突以 Truth 源为准",
+          "“三次法则”是启发式；四个摩擦层并非互斥现象分类"
+        ]
+      },
+      "hozoUse": [
+        "Friction Card / Friction Sniffer 的候选来源与结构判断",
+        "把来源失败、缺失回执、人的延迟/忽略转化为慢循环输入",
+        "policy 治理案例之后继续发现下一个真实摩擦"
+      ],
+      "hozoBoundary": "Hozo 自动积累候选，但不自动改 Frame/权限/来源状态；owner 决定语义。",
+      "review": {
+        "status": "indexed",
+        "reviewAt": "2027-01-13"
+      }
+    },
+    {
+      "id": "dc-agent-permission-system",
+      "kind": "constraint",
+      "title": "Agent Permission System：来源权限与审批门",
+      "summary": "权限系统按可逆性/风险分层，审批疲劳是头号敌人；权限/不可逆留人与判断/品味留人是两类不同问题；来源授权与执行不能被自动化绕过。",
+      "source": {
+        "repository": "Dozing-cat",
+        "path": "wiki/concepts/agent-permission-system.md",
+        "pageType": "concept",
+        "maturity": "N/A",
+        "sourceCreated": "2026-04-30",
+        "sourceUpdated": "2026-05-01",
+        "sourceStatus": "needs-review",
+        "sha256": "7b0c8df108bebc99a55848ca90bbf5a3f63703942ad0b88d543f1c1084db0908"
+      },
+      "useWhen": [
+        "Hozo 提出会触达来源状态、发送外部消息或执行工具动作的自动化候选",
+        "设计来源侧审批请求的展示、授权与回执",
+        "区分“来源权限不足”与“值得打扰人的判断”"
+      ],
+      "dontUseWhen": [
+        "Hozo 判断一个外部注意力申请是否值得占用人的预算（那是 Hozo 的注意力判断，不是来源授权）",
+        "用来源权限系统替代 Hozo 的价值判断，或反之",
+        "未核实产品/版本就引用其审批模式与默认行为"
+      ],
+      "parts": {
+        "trigger": "任何将触碰来源内部状态、外部发送或工具执行的动作；授权事件与策略变更。",
+        "executor": "来源应用及其权限层执行；Hozo 只请求/展示/记录，不绕过来源审批。",
+        "verifier": "检查来源真实授权与回执（submitted ≠ succeeded）；检查本地记录/HTTP 200 不被当作来源成功。",
+        "notifier": "拒绝、失败、缺失回执要告知；审批请求需限流，避免疲劳导致无脑同意。"
+      },
+      "constraints": [
+        "来源权限是硬边界；自动化不能绕过它",
+        "权限/不可逆与判断/品味分开处理",
+        "来源动作的“已执行”以来源回执为准，不以本地记录为准",
+        "来源页面 status: needs-review，具体工具行为需按版本复核"
+      ],
+      "failureModes": [
+        "审批疲劳导致用户放行一切",
+        "把权限问题误当机器化不足，试图用更强模型替代授权门",
+        "把判断问题误当权限问题，所有决策都被人工审批卡住",
+        "来源侧持久化记忆/配置被写入恶意指令，跨会话扩散",
+        "Shell 等入口绕过白名单，环境变量或内置命令形成隐蔽攻击面"
+      ],
+      "safeguards": {
+        "degradation": "授权不明确 → 保留在来源原生 UI/交 owner；Hozo 不代答、不重试绕过。",
+        "alert": "来源拒绝/执行失败/缺失回执必须发声；不把无回应当成功。",
+        "idempotency": "按来源请求 id/授权 id 去重，授权一次性或明确范围，防止重复执行。"
+      },
+      "evidence": {
+        "maturity": "N/A（来源页 status: needs-review）",
+        "caveats": [
+          "页面包含产品案例与 CVE/安全事件，具体细节需核对原始来源",
+          "LLM 分类器自动审批是前沿方向，来源页自己也给出降级兜底；Hozo 当前不采用它来替代授权"
+        ]
+      },
+      "hozoUse": [
+        "来源授权与 Hozo 注意力判断的边界",
+        "自动化候选、来源写回与回执验证的硬约束",
+        "actionGrants 只是 Hozo 自身有界动作授权，不能代表来源授权"
+      ],
+      "hozoBoundary": "Hozo 不修改来源授权、不代绕来源 UI/权限；自动化的来源动作以来源回执为准。",
+      "hozoDisposition": {
+        "action": "narrow",
+        "at": "2026-12-30",
+        "reason": "来源页 status: needs-review、maturity N/A；本索引只采用“来源权限不回退”与“权限/判断分离”约束，不采用 LLM 分类器自动审批作为 Hozo 授权路径。这是 Hozo 派生卡的范围修订，不是对 Dozing-cat wiki 的改写。"
+      },
+      "review": {
+        "status": "indexed",
+        "reviewAt": "2027-01-13"
+      }
+    },
+    {
+      "id": "dc-hook-observability",
+      "kind": "solution",
+      "title": "Hook & Observability：让验证必然发生，失败必须发声",
+      "summary": "Hook 在生命周期事件上以代码执行检查（exit 0 放行 / exit 2 阻塞）；可观测性看成本、性能与质量；成功可沉默、失败要发声；Hook 保证执行，不保证覆盖或结果正确。",
+      "source": {
+        "repository": "Dozing-cat",
+        "path": "wiki/concepts/hook-observability.md",
+        "pageType": "concept",
+        "maturity": "Seed",
+        "sourceCreated": "2026-07-02",
+        "sourceUpdated": "2026-07-02",
+        "sourceStatus": "needs-review",
+        "sha256": "36cc5ab2b83d9b5e6ad556264f498594110103ae4828bb18a65b300a0db4db7e"
+      },
+      "useWhen": [
+        "某类验证必须发生，不能依赖 Agent 记得或自觉（如编辑后 lint、提交前检查）",
+        "需要事件驱动检查、成本/性能/质量观察或失败通知",
+        "想用最小外部约束补齐现有流程，而不修改来源内部"
+      ],
+      "dontUseWhen": [
+        "Hook 无法表达该条件（覆盖状态、暗色主题、极端数据、语气等仍需验收标准/人工）",
+        "会重复触发同一检查（hook + Git hook 竞态）",
+        "来源不允许 hook 或配置可被 Agent 修改从而绕过检查"
+      ],
+      "parts": {
+        "trigger": "生命周期事件（Pre/Post tool、session、compact、stop、file change 等）；事件与字段随产品版本变化。",
+        "executor": "外部 hook 脚本/确定性检查；不让 Agent 在运行时改 hook 配置。",
+        "verifier": "检查 exit/status、超时、日志与业务不变量；为断言本身准备阳性对照与抽样复核。",
+        "notifier": "成功静默/失败发声：把错误注入反馈或通知负责人；告警需限流，避免噪音。"
+      },
+      "constraints": [
+        "Hook 只能强制“执行”，不能强制“覆盖状态/产出正确”",
+        "hook 配置对 Agent 只读；HTTP hook 白名单传环境变量",
+        "失败要可见，不把 hook 超时/未运行当通过",
+        "涉及来源控制流的改动不做；本卡只作 Hozo 自身验证模式参考"
+      ],
+      "failureModes": [
+        "重复 hook 执行造成竞争或噪音",
+        "hook 超时/未触发而无人知晓（静默失败）",
+        "hook 只跑检查但测试数据覆盖不足，绿灯掩盖盲区",
+        "Agent 修改 hook 配置以绕过阻塞",
+        "把检查成功当成业务成功"
+      ],
+      "safeguards": {
+        "degradation": "hook 执行失败/超时 → 当作失败处理并告知，不继续静默流程。",
+        "alert": "失败/验证错误要注入错误或通知；正常结果不灌满上下文。",
+        "idempotency": "事件去重/幂等检查，避免重复触发造成竞态或重复副作用。"
+      },
+      "evidence": {
+        "maturity": "Seed（来源页 status: needs-review）",
+        "caveats": [
+          "“27 种 Hook 事件”等工具细节随产品版本变化，需按版本复核",
+          "Hook 是外部命令，不是 Hozo 可以随意侵入来源控制流的许可"
+        ]
+      },
+      "hozoUse": [
+        "Hozo 自动化/审查中的验证器与通知器设计",
+        "Hozo 自身验证门（tsc/全量回归/quality gate）的“必然执行”思路",
+        "用可观察证据代替“Agent 已检查”的口头声明"
+      ],
+      "hozoBoundary": "只参考 Hozo 自己的验证流程；不改 DSH/Claude/Codex 的内部 hook 配置或控制流。",
+      "review": {
+        "status": "indexed",
+        "reviewAt": "2027-01-13"
+      }
+    },
+    {
+      "id": "dc-agent-deployment",
+      "kind": "solution",
+      "title": "Agent Deployment & Scheduling：持久状态、幂等工具与沙箱",
+      "summary": "Agent 是分钟级、有状态、有副作用的长任务：状态需追加式持久化，工具尽量幂等，崩溃可恢复；沙箱/权限隔离需按实际运行环境确认；队列/复杂调度等基础设施等真实需求出现后再引入。",
+      "source": {
+        "repository": "Dozing-cat",
+        "path": "wiki/concepts/agent-deployment.md",
+        "pageType": "concept",
+        "maturity": "Seed",
+        "sourceCreated": "2026-07-02",
+        "sourceUpdated": "2026-07-02",
+        "sourceStatus": "needs-review",
+        "sha256": "4cbdeb07ac1c204186db1bbe9f0f912e0b16cec0d4641d72bc17fb12df4e59de"
+      },
+      "useWhen": [
+        "自动化需要无人值守运行、失败重试、崩溃恢复或较长时间执行",
+        "需要决定状态存储、幂等边界、超时/心跳与成本上限",
+        "评估是否值得引入外部队列或新部署基础设施"
+      ],
+      "dontUseWhen": [
+        "短小同步任务、无需持久状态或重试（用现有流程即可）",
+        "早期就堆队列/Redis/复杂调度，没有真实并发与恢复需求",
+        "把本地运行/HTTP 200 当作来源动作已成功"
+      ],
+      "parts": {
+        "trigger": "定时/事件/目标驱动触发；记录触发时间、上限、过期与重复触发。",
+        "executor": "有界任务/Agent，状态追加式持久化，工具尽量幂等；沙箱或 OS 权限限制可写范围。",
+        "verifier": "检查状态一致性、回执、超时、成本上限与重试结果；不把崩溃后重跑当幂等。",
+        "notifier": "失败、超时、长时间无进展要告警；长连接需心跳；完成摘要避免噪音。"
+      },
+      "constraints": [
+        "状态需追加/可恢复；关键工具需幂等或去重",
+        "本地优先使用 OS 权限/现有 daemon/ledger，不提前搭建新基础设施",
+        "来源动作成功以来源回执为准",
+        "不修改来源应用内部数据库/UI/控制流",
+        "沙箱/权限隔离需按实际运行环境确认；本 Hozo 派生卡不采用具体云部署/容器/强隔离建议"
+      ],
+      "failureModes": [
+        "崩溃重跑导致重复副作用",
+        "长任务静默超时或反向代理断开连接而无人知晓",
+        "沙箱隔离不足或权限过宽",
+        "过早过度设计队列/微服务，增加维护成本",
+        "目标驱动 Agent 的终态不可机器判定"
+      ],
+      "safeguards": {
+        "degradation": "状态损坏/重试超限 → 暂停并保留现场，退回复审或人工。",
+        "alert": "超时/静默/成本超限/崩溃要通知；长任务需心跳。",
+        "idempotency": "追加式日志 + 幂等键/工具设计，崩溃恢复重放不重复生效。"
+      },
+      "evidence": {
+        "maturity": "Seed（来源页 status: needs-review）",
+        "caveats": [
+          "云服务价格、产品能力与“沙箱/工作流”细节会过时，需按版本复核",
+          "Dozing-cat 原页标注“定时 Agent/目标驱动”成熟度存在冲突，本卡不把它们当统一成熟度结论"
+        ]
+      },
+      "hozoUse": [
+        "Hozo 自动化运行的本地优先约束：复用 ledger/daemon，不先建新服务",
+        "自动化候选中的幂等、恢复、超时与告警检查",
+        "决定自动化是否已具备无人值守条件"
+      ],
+      "hozoBoundary": "Hozo 的自动化只运行在自身有界策略/显式授权内；不接管来源应用的执行。",
+      "hozoDisposition": {
+        "action": "narrow",
+        "at": "2026-12-30",
+        "reason": "长期未被真实 Hozo 自动化/候选引用；来源页 status: needs-review、maturity Seed。本索引只保留持久状态/幂等/超时/成本上限/本地优先检查；不采用云部署/E2B/共享内核等具体部署建议，也不据此引入新服务或基础设施。待真实无人值守自动化需求出现后再修订/启用；这是 Hozo 派生卡的范围修订，不是对 Dozing-cat wiki 的改写。"
+      },
+      "review": {
+        "status": "indexed",
+        "reviewAt": "2027-01-13"
+      }
+    }
+  ]
+}

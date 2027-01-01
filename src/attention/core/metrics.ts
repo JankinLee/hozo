@@ -1,6 +1,8 @@
 import type { Allocation, LedgerEvent } from './types.js';
 import { resolveDistinction } from './distinction.js';
 import { terminalStates, isClosedTerminal } from './terminal-state.js';
+import { isDeliverableAccept } from './allocation-semantics.js';
+import { activeLedgerEvents } from './archive.js';
 
 export interface AttentionMetrics {
   allocations: number;
@@ -15,14 +17,16 @@ export interface AttentionMetrics {
 }
 
 /** Human delivery units shared by metrics and the self-use tracker: acted events plus delivery without windowArrival unless already acted. */
-export function humanDeliveryEvents(events: LedgerEvent[]): Array<Extract<LedgerEvent, { kind: 'acted' | 'delivery' }>> {
+export function humanDeliveryEvents(input: LedgerEvent[]): Array<Extract<LedgerEvent, { kind: 'acted' | 'delivery' }>> {
+  const events = activeLedgerEvents(input);
   const actedEvents = events.filter((e): e is Extract<LedgerEvent, { kind: 'acted' }> => e.kind === 'acted');
   const actedIds = new Set(actedEvents.map(e => e.requestId));
   const legacyDeliveries = events.filter((e): e is Extract<LedgerEvent, { kind: 'delivery' }> => e.kind === 'delivery' && !e.windowArrival && !actedIds.has(e.requestId));
   return [...actedEvents, ...legacyDeliveries];
 }
 
-export function summarize(events: LedgerEvent[]): AttentionMetrics {
+export function summarize(input: LedgerEvent[]): AttentionMetrics {
+  const events = activeLedgerEvents(input);
   const allocationByRequest = new Map<string, Allocation>();
   for (const e of events) {
     if (e.kind !== 'allocation') continue;
@@ -42,7 +46,7 @@ export function summarize(events: LedgerEvent[]): AttentionMetrics {
   for (const e of events) if (e.kind === 'distinction') distinctionsById.set(e.distinction.id, e.distinction);
   const pending = allocations.filter(a => {
     const state = terminal.get(a.requestIds[0]);
-    if (a.disposition !== 'accept') return false;
+    if (!isDeliverableAccept(a)) return false;
     if (isClosedTerminal(state) || state === 'deferred') return false;
     if (a.form === 'defer' && state !== 'open') return false;
     if (!resolveDistinction(a, a.requestIds[0], distinctionsById).ok) return false;

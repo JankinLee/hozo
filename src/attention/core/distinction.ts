@@ -32,10 +32,14 @@ export function buildDistinction(
     refs: ['allocation:rev' + revision, ...allocation.mergedFrom.map(id => 'mergedFrom:' + id)],
   };
   const judgeInside = opts.judge ? ['judgeClass=' + opts.judge.class, 'judgeForm=' + opts.judge.form, 'judgePriority=' + opts.judge.priority, 'judgeRationale=' + String(opts.judge.rationale ?? '').slice(0, 160)] : [];
+  const boundaryInside = opts.judge?.boundary ? ['judgeBoundary=' + opts.judge.boundary + (opts.judge.boundaryItem ? ':' + String(opts.judge.boundaryItem).slice(0, 120) : '')] : [];
+  const contextSections = opts.judge?.context?.sections ?? [];
+  const contextInside = contextSections.map(s => 'context:' + s.id + '=' + s.chars + '/' + s.budget + ':hash=' + s.hash);
+  const contextWithheld = contextSections.filter(s => s.truncated).map(s => 'context:' + s.id + ':omitted=' + s.omittedChars + ':hash=' + s.hash);
   const cutJ = {
-    inside: ['class=' + request.class, 'disposition=' + allocation.disposition, 'form=' + allocation.form, 'bucket=' + (allocation.bucket ?? 'exception'), 'priority=' + allocation.priority, ...judgeInside],
+    inside: ['class=' + request.class, 'disposition=' + allocation.disposition, 'form=' + allocation.form, 'bucket=' + (allocation.bucket ?? 'exception'), 'priority=' + allocation.priority, ...judgeInside, ...boundaryInside, ...contextInside],
     outside: allocation.form === 'now' ? [] : ['form=now'],
-    withheld: [],
+    withheld: contextWithheld,
     basis: opts.judge ? ['allocation', allocation.reason, 'judge'] : ['allocation', allocation.reason],
     refs: ['allocation:rev' + revision, ...(opts.judgeRef ? [opts.judgeRef] : [])],
   };

@@ -1,0 +1,226 @@
+{
+  "capture": {
+    "host": "Claude Code 2.1.283",
+    "method": "real claude.exe -p --output-format stream-json --permission-mode default with --permission-prompt-tool mcp__host__approve and real HTTP hooks",
+    "sanitized": true,
+    "notes": "session_id/transcript_path/cwd/prompt_id redacted; questions/answers are synthetic test data; no tokens or user paths."
+  },
+  "preToolUse": {
+    "session_id": "00000000-0000-4000-8000-000000000001",
+    "transcript_path": "<redacted-transcript-path>",
+    "cwd": "<redacted-workspace>",
+    "prompt_id": "00000000-0000-4000-8000-000000000002",
+    "permission_mode": "default",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "AskUserQuestion",
+    "tool_input": {
+      "questions": [
+        {
+          "question": "Which mode?",
+          "header": "Mode",
+          "options": [
+            {
+              "label": "Fast",
+              "description": "quick"
+            },
+            {
+              "label": "Safe",
+              "description": "careful"
+            }
+          ],
+          "multiSelect": false
+        },
+        {
+          "question": "Which features?",
+          "header": "Features",
+          "options": [
+            {
+              "label": "Alpha",
+              "description": "first"
+            },
+            {
+              "label": "Beta",
+              "description": "second"
+            },
+            {
+              "label": "Gamma",
+              "description": "third"
+            }
+          ],
+          "multiSelect": true
+        },
+        {
+          "question": "Anything else?",
+          "header": "Notes",
+          "options": [
+            {
+              "label": "None",
+              "description": "nothing"
+            },
+            {
+              "label": "Other",
+              "description": "something else"
+            }
+          ],
+          "multiSelect": false
+        }
+      ]
+    },
+    "tool_use_id": "toolu_mock_q1"
+  },
+  "postToolUse": {
+    "session_id": "00000000-0000-4000-8000-000000000001",
+    "transcript_path": "<redacted-transcript-path>",
+    "cwd": "<redacted-workspace>",
+    "prompt_id": "00000000-0000-4000-8000-000000000002",
+    "permission_mode": "default",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "AskUserQuestion",
+    "tool_input": {
+      "questions": [
+        {
+          "question": "Which mode?",
+          "header": "Mode",
+          "options": [
+            {
+              "label": "Fast",
+              "description": "quick"
+            },
+            {
+              "label": "Safe",
+              "description": "careful"
+            }
+          ],
+          "multiSelect": false
+        },
+        {
+          "question": "Which features?",
+          "header": "Features",
+          "options": [
+            {
+              "label": "Alpha",
+              "description": "first"
+            },
+            {
+              "label": "Beta",
+              "description": "second"
+            },
+            {
+              "label": "Gamma",
+              "description": "third"
+            }
+          ],
+          "multiSelect": true
+        },
+        {
+          "question": "Anything else?",
+          "header": "Notes",
+          "options": [
+            {
+              "label": "None",
+              "description": "nothing"
+            },
+            {
+              "label": "Other",
+              "description": "something else"
+            }
+          ],
+          "multiSelect": false
+        }
+      ],
+      "answers": {
+        "Which mode?": "Safe",
+        "Which features?": "Alpha, Gamma",
+        "Anything else?": "CUSTOM-HOST-E2E-NOTE"
+      }
+    },
+    "tool_response": {
+      "questions": [
+        {
+          "question": "Which mode?",
+          "header": "Mode",
+          "options": [
+            {
+              "label": "Fast",
+              "description": "quick"
+            },
+            {
+              "label": "Safe",
+              "description": "careful"
+            }
+          ],
+          "multiSelect": false
+        },
+        {
+          "question": "Which features?",
+          "header": "Features",
+          "options": [
+            {
+              "label": "Alpha",
+              "description": "first"
+            },
+            {
+              "label": "Beta",
+              "description": "second"
+            },
+            {
+              "label": "Gamma",
+              "description": "third"
+            }
+          ],
+          "multiSelect": true
+        },
+        {
+          "question": "Anything else?",
+          "header": "Notes",
+          "options": [
+            {
+              "label": "None",
+              "description": "nothing"
+            },
+            {
+              "label": "Other",
+              "description": "something else"
+            }
+          ],
+          "multiSelect": false
+        }
+      ],
+      "answers": {
+        "Which mode?": "Safe",
+        "Which features?": "Alpha, Gamma",
+        "Anything else?": "CUSTOM-HOST-E2E-NOTE"
+      }
+    },
+    "tool_use_id": "toolu_mock_q1",
+    "duration_ms": 0
+  },
+  "permissionRequestAskUserQuestion": {
+    "session_id": "00000000-0000-4000-8000-000000000001",
+    "transcript_path": "<redacted-transcript-path>",
+    "cwd": "<redacted-workspace>",
+    "prompt_id": "00000000-0000-4000-8000-000000000002",
+    "permission_mode": "default",
+    "hook_event_name": "PermissionRequest",
+    "tool_name": "AskUserQuestion",
+    "tool_input": {
+      "questions": [
+        {
+          "question": "Fallback choice?",
+          "header": "Fallback",
+          "options": [
+            {
+              "label": "Yes",
+              "description": "accept"
+            },
+            {
+              "label": "No",
+              "description": "decline"
+            }
+          ],
+          "multiSelect": false
+        }
+      ]
+    }
+  }
+}

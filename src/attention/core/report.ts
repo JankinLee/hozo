@@ -2,6 +2,8 @@ import type { Allocation, AttentionRequest, Frame, LedgerEvent } from './types.j
 import { summarize } from './metrics.js';
 import { buildSurfaceContext, classifySurfaceUnit } from './surface-state.js';
 import { inferActionRegrets } from './regret-inference.js';
+import { isNoAttention } from './allocation-semantics.js';
+import { activeLedgerEvents, distinctRequestReceipts } from './archive.js';
 
 export interface ReportDay {
   date: string;
@@ -50,7 +52,9 @@ function latestAllocations(events: LedgerEvent[]): Allocation[] {
   return [...map.values()];
 }
 
-export function buildReport(events: LedgerEvent[], frame: Frame, days = 7, now = new Date()): AttentionReport {
+export function buildReport(inputEvents: LedgerEvent[], frame: Frame, days = 7, now = new Date(), heldIds?: ReadonlySet<string>): AttentionReport {
+  // Archived requests leave every current report/count; the raw ledger and Observability keep history.
+  const events = activeLedgerEvents(inputEvents);
   const span = Math.min(90, Math.max(1, Number.isFinite(days) ? Math.floor(days) : 7));
   const start = new Date(now);
   start.setDate(start.getDate() - (span - 1));
@@ -62,6 +66,9 @@ export function buildReport(events: LedgerEvent[], frame: Frame, days = 7, now =
     return Number.isFinite(at) && at >= startMs && at <= endMs;
   };
   const windowEvents = events.filter(inWindow);
+  // Received counts are distinct requests by their original receipt: merge amendments
+  // (same request id, appended snapshot) are never new arrivals.
+  const windowReceipts = distinctRequestReceipts(events).filter(inWindow);
   const allocations = latestAllocations(events);
   const sourceById = new Map<string, string>();
   const requestById = new Map<string, AttentionRequest>();
@@ -77,17 +84,16 @@ export function buildReport(events: LedgerEvent[], frame: Frame, days = 7, now =
     const at = Date.parse(a.decidedAt);
     return Number.isFinite(at) && at >= startMs && at <= endMs;
   });
-  const received = windowEvents.filter(e => e.kind === "request_received").length;
+  const received = windowReceipts.length;
   const delivered = windowEvents.filter(e => e.kind === "delivery").length;
   const deferred = windowAllocations.filter(a => a.form === "defer").length;
-  const absorbed = windowAllocations.filter(a => a.disposition === "absorb").length;
+  const absorbed = windowAllocations.filter(a => isNoAttention(a)).length;
   const surfaced = new Set(windowEvents.filter(e => e.kind === "surfaced").map(e => (e as any).requestId)).size;
   const windowMetrics = summarize(windowEvents);
   const allMetrics = summarize(events);
 
   const sourceMap = new Map<string, ReportSource>();
-  for (const event of windowEvents) {
-    if (event.kind !== "request_received") continue;
+  for (const event of windowReceipts) {
     const item = sourceMap.get(event.request.source) ?? { source: event.request.source, received: 0, delivered: 0 };
     item.received += 1;
     sourceMap.set(event.request.source, item);
@@ -129,9 +135,12 @@ export function buildReport(events: LedgerEvent[], frame: Frame, days = 7, now =
   for (const event of windowEvents) {
     const day = daysMap.get(ymd(new Date(event.at)));
     if (!day) continue;
-    if (event.kind === "request_received") day.received += 1;
     if (event.kind === "delivery") day.delivered += 1;
     if (event.kind === "surfaced") day.surfaced.add((event as any).requestId);
+  }
+  for (const event of windowReceipts) {
+    const day = daysMap.get(ymd(new Date(event.at)));
+    if (day) day.received += 1;
   }
   for (const allocation of windowAllocations) {
     if (allocation.form !== "defer") continue;
@@ -143,13 +152,22 @@ export function buildReport(events: LedgerEvent[], frame: Frame, days = 7, now =
   }));
 
   // Same positive classifier as the surface: paused by Hozo + explicitly deferred by the user.
+  const latestDeferAt = new Map<string, string>();
+  for (const e of events) if (e.kind === 'defer') latestDeferAt.set(e.requestId, e.at);
   const debtAllocations = allocations.filter(a => {
     const id = a.requestIds[0];
     if (!id) return false;
+    if (heldIds?.has(id)) return false; // held / legacy-unavailable records never enter the surface
     const bucket = classifySurfaceUnit({ id, allocation: a, request: requestById.get(id) }, surfaceCtx).bucket;
     return bucket === 'pausedByHozo' || bucket === 'deferredByUser';
   });
-  const ages = debtAllocations.map(a => (now.getTime() - Date.parse(a.decidedAt)) / 86400000).filter(n => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
+  const ages = debtAllocations.map(a => {
+    const id = a.requestIds[0];
+    const bucket = id ? classifySurfaceUnit({ id, allocation: a, request: requestById.get(id) }, surfaceCtx).bucket : '';
+    // Debt age matches the sentinel and UI: user-deferred rows start at the latest defer.
+    const base = bucket === 'deferredByUser' && id ? (latestDeferAt.get(id) ?? a.decidedAt) : a.decidedAt;
+    return (now.getTime() - Date.parse(base)) / 86400000;
+  }).filter(n => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
   const medianAgeDays = ages.length > 0 ? ages[Math.floor(ages.length / 2)] : null;
   const reviewDue = typeof frame.raw.reviewDue === "string" ? frame.raw.reviewDue : undefined;
   const regretByType: Record<string, number> = {};
@@ -185,7 +203,7 @@ export function renderReport(report: AttentionReport): string {
   const lines: string[] = [];
   lines.push("hozo report · " + report.days + " days");
   lines.push("period " + report.from + " -> " + report.to);
-  lines.push("received " + report.received + " · delivered " + report.delivered + " · deferred " + report.deferred + " · absorbed " + report.absorbed + " · pending " + report.pending);
+  lines.push("received " + report.received + " · delivered " + report.delivered + " · deferred " + report.deferred + " · no-attention " + report.absorbed + " · pending " + report.pending);
   lines.push("surfaced " + report.surfaced + " · unacted " + report.unacted + " · median reentry " + (report.medianReentryMinutes === null ? "n/a" : report.medianReentryMinutes.toFixed(1) + "m"));
   lines.push("by source: " + (report.bySource.length ? report.bySource.map(s => s.source + " " + s.received + "/" + s.delivered).join(" · ") : "none"));
   lines.push("by bucket: " + (report.byBucket.length ? report.byBucket.map(b => b.bucket + " " + b.accepted + "/" + b.delivered).join(" · ") : "none"));

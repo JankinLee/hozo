@@ -1,4 +1,5 @@
 import type { AttentionRequest, Form, Frame, LedgerEvent } from './types.js';
+import { activeLedgerEvents } from './archive.js';
 
 export type Bucket = 'exception' | 'monitor' | 'investment';
 
@@ -41,7 +42,9 @@ export function isDeliveryForm(value: unknown): value is Form {
   return value === 'now' || value === 'batch' || value === 'defer';
 }
 
-export function computeSpend(events: LedgerEvent[], frame: Frame, now: Date): SpendState {
+export function computeSpend(input: LedgerEvent[], frame: Frame, now: Date): SpendState {
+  // Archived deliveries leave active budget/spend counts so they neither display nor block active deliveries.
+  const events = activeLedgerEvents(input);
   const day = now.toDateString();
   const hourAgo = now.getTime() - 60 * 60 * 1000;
   const byBucket: Record<Bucket, number> = { exception: 0, monitor: 0, investment: 0 };

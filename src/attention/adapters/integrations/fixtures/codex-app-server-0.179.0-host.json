@@ -1,0 +1,244 @@
+{
+  "protocol": "codex app-server JSON-RPC over stdio (JSONL)",
+  "observedWith": "codex-cli 0.179.0 on Windows",
+  "observedAt": "2027-01-01T22:19:37+08:00",
+  "note": "Sanitized real-host messages captured from local fake Responses SSE runs against codex-cli 0.179.0. Temporary paths are replaced by <work>/<codex-home>. requestUserInputRequest / requestUserInputResponse / serverRequestResolvedAfterUserInput were observed in Plan mode (second client initialized with capabilities.experimentalApi:true, thread/start, turn/start with collaborationMode {mode:'plan', settings:{model:'fake-model'}}, fake Responses emitted a namespaced function_call namespace=message_user name=request_user_input, Hozo answered the numeric id 0). No item/completed was emitted for the requestUserInput item; only serverRequest/resolved, and the next provider round carried the answers in function_call_output. requestUserInputRequestSchemaDerived is generated from the 0.179.0 schema and is kept for the secret/option-less shape coverage, NOT observed from a real host.",
+  "initializeResponse": {
+    "id": 1,
+    "result": {
+      "userAgent": "hozo-probe/0.179.0 (Windows 10.0.19045; x86_64) unknown (hozo-probe; 0.0.1)",
+      "codexHome": "<codex-home>",
+      "platformFamily": "windows",
+      "platformOs": "windows"
+    }
+  },
+  "commandApprovalRequest": {
+    "method": "item/commandExecution/requestApproval",
+    "id": 0,
+    "params": {
+      "kind": "command",
+      "threadId": "01a2d19e-d525-7830-bc5d-9dadbca7478f",
+      "turnId": "01a2d19e-d609-7292-8776-eb6264f51874",
+      "itemId": "call_1",
+      "startedAtMs": 1798813177677,
+      "environmentId": "local",
+      "command": "\"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Content -Path codex-probe-write.txt -Value ok'",
+      "cwd": "<work>",
+      "commandActions": [
+        {
+          "type": "unknown",
+          "command": "Set-Content -Path codex-probe-write.txt -Value ok"
+        }
+      ],
+      "proposedExecpolicyAmendment": [
+        "Set-Content",
+        "-Path",
+        "codex-probe-write.txt",
+        "-Value",
+        "ok"
+      ],
+      "availableDecisions": [
+        "accept",
+        {
+          "acceptWithExecpolicyAmendment": {
+            "execpolicy_amendment": [
+              "Set-Content",
+              "-Path",
+              "codex-probe-write.txt",
+              "-Value",
+              "ok"
+            ]
+          }
+        },
+        "cancel"
+      ]
+    }
+  },
+  "commandApprovalDeclineResponse": {
+    "id": 0,
+    "result": {
+      "decision": "decline"
+    }
+  },
+  "serverRequestResolved": {
+    "method": "serverRequest/resolved",
+    "params": {
+      "threadId": "01a2d19e-d525-7830-bc5d-9dadbca7478f",
+      "requestId": 0
+    },
+    "emittedAtMs": 1798813177682
+  },
+  "commandExecutionCompletedDeclined": {
+    "method": "item/completed",
+    "params": {
+      "item": {
+        "type": "commandExecution",
+        "id": "call_1",
+        "pluginId": null,
+        "scriptPath": null,
+        "command": "\"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Content -Path codex-probe-write.txt -Value ok'",
+        "cwd": "<work>",
+        "processId": null,
+        "source": "agent",
+        "status": "declined",
+        "commandActions": [
+          {
+            "type": "unknown",
+            "command": "Set-Content -Path codex-probe-write.txt -Value ok"
+          }
+        ],
+        "aggregatedOutput": null,
+        "exitCode": null,
+        "durationMs": null,
+        "startedAtMs": 1798813177677,
+        "completedAtMs": 1798813177684
+      },
+      "threadId": "01a2d19e-d525-7830-bc5d-9dadbca7478f",
+      "turnId": "01a2d19e-d609-7292-8776-eb6264f51874",
+      "contentTokenCount": null,
+      "completedAtMs": 1798813177684
+    },
+    "emittedAtMs": 1798813177686
+  },
+  "agentMessageCompleted": {
+    "method": "item/completed",
+    "params": {
+      "item": {
+        "type": "agentMessage",
+        "moderation": null,
+        "id": "msg_1",
+        "text": "Fake final answer: probe complete.",
+        "phase": null,
+        "memoryCitation": null,
+        "delivery": null,
+        "questions": null,
+        "startedAtMs": 1798813177705,
+        "completedAtMs": 1798813177705
+      },
+      "threadId": "01a2d19e-d525-7830-bc5d-9dadbca7478f",
+      "turnId": "01a2d19e-d609-7292-8776-eb6264f51874",
+      "contentTokenCount": null,
+      "completedAtMs": 1798813177705
+    },
+    "emittedAtMs": 1798813177707
+  },
+  "turnCompleted": {
+    "method": "turn/completed",
+    "params": {
+      "threadId": "01a2d19e-d525-7830-bc5d-9dadbca7478f",
+      "turn": {
+        "id": "01a2d19e-d609-7292-8776-eb6264f51874",
+        "clientTurnId": null,
+        "rootTurnId": "01a2d19e-d609-7292-8776-eb6264f51874",
+        "items": [
+          {
+            "type": "agentMessage",
+            "moderation": null,
+            "id": "msg_1",
+            "text": "Fake final answer: probe complete.",
+            "phase": null,
+            "memoryCitation": null,
+            "delivery": null,
+            "questions": null,
+            "startedAtMs": 1798813177705,
+            "completedAtMs": 1798813177705
+          }
+        ],
+        "itemsView": "summary",
+        "status": "completed",
+        "error": null,
+        "startedAt": 1798813177,
+        "completedAt": 1798813177,
+        "durationMs": 331
+      }
+    },
+    "emittedAtMs": 1798813177721
+  },
+  "requestUserInputRequest": {
+    "method": "item/tool/requestUserInput",
+    "id": 0,
+    "params": {
+      "threadId": "01a2d218-1bdd-7be1-97df-75cb029f68d9",
+      "turnId": "01a2d218-1c20-7321-b227-789e0ab2d4f3",
+      "itemId": "call_probe_1",
+      "questions": [
+        {
+          "id": "deploy_window",
+          "header": "部署窗口",
+          "question": "选择哪个部署窗口？",
+          "isOther": true,
+          "isSecret": false,
+          "options": [
+            {
+              "label": "今晚 (Recommended)",
+              "description": "影响小"
+            },
+            {
+              "label": "明早",
+              "description": "更稳妥"
+            }
+          ]
+        }
+      ],
+      "isBlocking": true,
+      "autoResolutionMs": null
+    }
+  },
+  "requestUserInputResponse": {
+    "id": 0,
+    "result": {
+      "answers": {
+        "deploy_window": {
+          "answers": [
+            "今晚 (Recommended)"
+          ]
+        }
+      }
+    }
+  },
+  "serverRequestResolvedAfterUserInput": {
+    "method": "serverRequest/resolved",
+    "params": {
+      "threadId": "01a2d218-1bdd-7be1-97df-75cb029f68d9",
+      "requestId": 0
+    }
+  },
+  "requestUserInputRequestSchemaDerived": {
+    "method": "item/tool/requestUserInput",
+    "id": "srv-request-user-input",
+    "params": {
+      "threadId": "thread-demo",
+      "turnId": "turn-demo",
+      "itemId": "item-demo",
+      "isBlocking": true,
+      "autoResolutionMs": null,
+      "questions": [
+        {
+          "id": "q1",
+          "header": "部署窗口",
+          "question": "选择哪个窗口？",
+          "isOther": true,
+          "isSecret": false,
+          "options": [
+            {
+              "label": "今晚",
+              "description": "影响小"
+            },
+            {
+              "label": "明早",
+              "description": "更稳妥"
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "header": "凭证",
+          "question": "输入部署口令",
+          "isOther": false,
+          "isSecret": true,
+          "options": null
+        }
+      ]
+    }
+  }
+}

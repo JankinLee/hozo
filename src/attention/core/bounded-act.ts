@@ -1,6 +1,7 @@
 import type { AutonomyActionGrant, AutonomyAudit, Frame } from './types.js';
 import { autonomyAudit, effectiveAutonomyLevel } from './autonomy.js';
-import { isPolicyConfirmed } from './policy-gate.js';
+import { isPolicyEffective } from './policy-gate.js';
+import { BOUNDED_ACT_CAPABILITIES } from './source-action-contract.js';
 
 export interface BoundedActMatch {
   grant: AutonomyActionGrant;
@@ -31,7 +32,7 @@ export function findBoundedActGrant(
       const at = Date.parse(g.expiresAt);
       if (!Number.isFinite(at) || now.getTime() >= at) return false;
     }
-    if (g.policyId !== undefined && !isPolicyConfirmed(frame, g.policyId)) return false;
+  if (g.policyId !== undefined && !isPolicyEffective(frame, g.policyId)) return false;
     return true;
   });
   const verbs = [...new Set(matching.map(g => g.verb))];
@@ -44,8 +45,9 @@ export function findBoundedActGrant(
 /** True only when at least one candidate toolName actually passes the same gate. */
 export function hasUsableBoundedActGrant(frame: Frame | null | undefined, now = new Date(), modelReady = true): boolean {
   const grants = frame?.autonomy?.actionGrants ?? [];
-  // Only capabilities with a production consumer count: DSH approval and Claude PermissionRequest.
-  for (const capability of ['dsh.approval', 'claude.permission']) {
+  // Only capabilities with a production consumer count: DSH approval and Claude PermissionRequest
+  // (the shared contract whitelist is the single source of truth).
+  for (const capability of BOUNDED_ACT_CAPABILITIES) {
     const tools = new Set<string>();
     let wildcardProbe = '__hozo_any_tool_probe__';
     while (grants.some(g => g.toolNames?.some(t => t.trim() === wildcardProbe))) wildcardProbe += '_';

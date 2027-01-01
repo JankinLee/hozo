@@ -1,0 +1,154 @@
+name: Release preview
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check tag matches package version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME does not match package.json version v$version" }
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.21.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify dependencies, types and tests
+        run: |
+          pnpm audit --prod
+          pnpm exec tsc --noEmit -p tsconfig.json
+          pnpm test:suite
+
+      - name: Run CLI/HTTP first-run smoke (env key, isolated temp data)
+        run: pnpm smoke:first-run
+
+      - name: Build portable package and NSIS installer
+        run: pnpm package:nsis
+
+      - name: Create portable ZIP and checksums
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $portableDir = 'release/Hozo'
+          if (-not (Test-Path $portableDir)) { throw 'portable directory missing' }
+          $zip = "release/Hozo-$version-portable-win-x64.zip"
+          Compress-Archive -Path (Join-Path $portableDir '*') -DestinationPath $zip -CompressionLevel Fastest -Force
+          $installer = "release/nsis/Hozo-$version-setup.exe"
+          if (-not (Test-Path $installer)) { throw 'NSIS installer missing' }
+          $checksums = @($zip, $installer) | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash + '  ' + (Split-Path -Leaf $_) }
+          Set-Content -LiteralPath 'release/SHA256SUMS.txt' -Value $checksums -Encoding ascii
+          'PORTABLE_ZIP=' + $zip | Out-File -FilePath $env:GITHUB_ENV -Append
+          'INSTALLER=' + $installer | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Create draft GitHub pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = $env:GITHUB_REF_NAME
+          $assets = @($env:PORTABLE_ZIP, $env:INSTALLER, 'release/SHA256SUMS.txt')
+          gh release create $tag $assets --draft --prerelease --title "Hozo $version (public preview)" --generate-notes
+
+  macos-preview:
+    needs: windows-package
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify arm64 macOS runner and tag matches package version
+        run: |
+          uname -m
+          test "$(uname -m)" = "arm64"
+          VERSION="$(node -p "require('./package.json').version")"
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.21.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify Chrome is available for real DOM tests (no silent skip)
+        run: |
+          test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
+
+      - name: Verify dependencies, types, full tests and first-run smoke
+        run: |
+          pnpm audit --prod
+          pnpm exec tsc --noEmit -p tsconfig.json
+          pnpm test:suite
+          pnpm smoke:first-run
+
+      - name: Package macOS arm64 CLI/Web developer preview
+        run: pnpm package:mac-preview
+
+      - name: Verify macOS preview archive preserves the executable launcher
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          ARCHIVE="release/Hozo-$VERSION-preview-mac-arm64.tar.gz"
+          TMP="$(mktemp -d)"
+          tar -xzf "$ARCHIVE" -C "$TMP"
+          test -x "$TMP/Hozo-$VERSION-preview-mac-arm64/bin/hozo"
+          rm -rf "$TMP"
+
+      - name: Verify macOS preview checksum before upload
+        run: |
+          cd release
+          shasum -a 256 -c SHA256SUMS-macos.txt
+
+      - name: Upload macOS preview assets to the draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          TARBALL="release/Hozo-$VERSION-preview-mac-arm64.tar.gz"
+          test -f "$TARBALL"
+          test -f "release/SHA256SUMS-macos.txt"
+          gh release upload "$GITHUB_REF_NAME" "$TARBALL" "release/SHA256SUMS-macos.txt" --clobber

@@ -10,6 +10,7 @@ release/
 .usage/
 .cron/
 hozo.config.json
+hozo.config.json.bak-*
 .traces/
 
 # attention: personal data stays local

@@ -87,6 +87,12 @@ export function traceRequest(events: LedgerEvent[], requestId: string): TraceLin
       push(e, 'escapes ' + e.hits.map(h => h.type).join(' · '));
     } else if (e.kind === 'frame_changed') {
       push(e, 'frame_changed v' + e.version + (e.reason ? ' · ' + e.reason : ''));
+    } else if (e.kind === 'archive') {
+      if (!e.requestIds.includes(requestId)) continue;
+      push(e, 'archived scope=' + e.scope + ' reason=' + e.reason + ' by=' + e.actor + (e.source ? ' source=' + e.source : '') + (e.sessionId ? ' session=' + e.sessionId : '') + (e.triggerRequestId !== requestId ? ' trigger=' + e.triggerRequestId : '') + (e.operationId ? ' op=' + e.operationId : ''));
+    } else if (e.kind === 'held_archive') {
+      if (e.requestId !== requestId) continue;
+      push(e, 'held archived (legacy)');
     }
   }
   const latestAlloc = [...events].reverse().find((x): x is Extract<LedgerEvent, { kind: 'allocation' }> => x.kind === 'allocation' && x.allocation.requestIds.includes(requestId))?.allocation;

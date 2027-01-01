@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
+const { daemonSpawnOptions, terminateDaemon } = require('./daemon-control.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEV_ATTENTION = path.join(ROOT, 'attention');
@@ -19,6 +20,30 @@ try {
   if (pkg && typeof pkg.version === 'string') VERSION = pkg.version;
 } catch {}
 const SMOKE = process.argv.includes('--smoke') || process.env.HOZO_SMOKE === '1';
+const ACCEPTANCE = process.env.HOZO_ACCEPTANCE === '1';
+
+function ensureUserEnvTemplate() {
+  try {
+    const home = String(process.env.HOZO_HOME || '').trim() || path.join(os.homedir(), '.hozo');
+    const file = path.join(home, '.env');
+    if (fs.existsSync(file)) return;
+    fs.mkdirSync(home, { recursive: true });
+    const template = [
+      '# Hozo user environment template (created by Hozo setup; fill values locally, never commit).',
+      '# This file is loaded before install-directory/cwd .env fallbacks; explicit process env still wins.',
+      '# Fill the real API key here (or use Hozo Settings -> Model, which stores it DPAPI-protected in hozo.config.json).',
+      '',
+      'DEEPSEEK_API_KEY=',
+      '',
+      '# Optional other providers (leave blank unless used):',
+      '# OPENAI_API_KEY=',
+      '# DASHSCOPE_API_KEY=',
+      '# QWEN3.7_TEXT_EMBEDDING_API_KEY=',
+      '',
+    ].join('\n');
+    fs.writeFileSync(file, template, { encoding: 'utf8', flag: 'wx' });
+  } catch {}
+}
 
 let daemon = null;
 let daemonPid = null;
@@ -50,6 +75,8 @@ process.on('unhandledRejection', error => log('unhandledRejection', error && err
 
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('no-sandbox');
+// Expose the renderer DOM to Windows UI Automation / screen readers (and CUA product observation).
+app.commandLine.appendSwitch('force-renderer-accessibility');
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -96,6 +123,7 @@ async function waitForDaemon(uiUrl, pid, ms = 30000) {
 }
 
 function startDaemon(hookPort, uiPort) {
+  ensureUserEnvTemplate();
   const bundledCli = path.join(ROOT, 'attention.cjs');
   const builtCli = path.join(ROOT, 'dist', 'attention', 'cli.js');
   const srcCli = path.join(ROOT, 'src', 'attention', 'cli.ts');
@@ -112,8 +140,8 @@ function startDaemon(hookPort, uiPort) {
   const logFd = fs.openSync(logPath, 'a');
   daemon = spawn(process.execPath, [...entryArgs, 'start', '--no-open', '--port', String(hookPort), '--ui-port', String(uiPort)], {
     cwd: ROOT,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', HOZO_ATTENTION_DIR: ATTENTION_DIR, HOZO_VERSION: VERSION },
-    windowsHide: true,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', HOZO_ATTENTION_DIR: ATTENTION_DIR, HOZO_VERSION: VERSION, HOZO_INSTALL_DIR: path.dirname(process.execPath) },
+    ...daemonSpawnOptions(process.platform),
     stdio: ['ignore', logFd, logFd],
   });
   daemonPid = daemon.pid;
@@ -155,7 +183,7 @@ function scheduleDaemonRestart() {
     if (daemon) {
       const failed = daemon.pid;
       daemon = null;
-      try { spawn('taskkill', ['/pid', String(failed), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+      terminateDaemon(failed);
     }
     scheduleDaemonRestart();
   }, delay);
@@ -177,13 +205,7 @@ function stopDaemon() {
   if (daemon) {
     const pid = daemon.pid;
     daemon = null;
-    try {
-      if (process.platform === 'win32') {
-        spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-      } else {
-        process.kill(-pid, 'SIGTERM');
-      }
-    } catch {}
+    terminateDaemon(pid);
   }
   try {
     if (hookBackup === null) fs.rmSync(HOOK_STATE, { force: true });
@@ -299,6 +321,7 @@ function createWindow(uiUrl) {
   win = new BrowserWindow({
     width: 1180,
     height: 800,
+    ...(ACCEPTANCE ? { frame: false } : {}),
     minWidth: 900,
     minHeight: 600,
     backgroundColor: '#12151c',
@@ -373,6 +396,7 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     log('app ready');
+    try { app.setAccessibilitySupportEnabled(true); } catch {}
     Menu.setApplicationMenu(null);
     const hookPort = await freePort();
     let uiPort = await freePort();
