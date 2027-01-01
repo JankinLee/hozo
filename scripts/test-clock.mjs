@@ -1,3 +1,7 @@
+// Pin the local timezone used by the test fixtures (window/quiet/sentinel scheduling) so
+// the suite behaves the same on UTC CI runners. Node honors runtime TZ changes here.
+process.env.TZ = process.env.HOZO_TEST_TZ || 'Asia/Singapore';
+
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';

@@ -1476,7 +1476,6 @@ export class CodexAppServerClient {
           this.pendingRequests.delete(key);
           reject(new CodexAppServerError('REQUEST_TIMEOUT', 'Codex app-server request timed out: ' + method, { requestId: id, method }));
         }, timeoutMs);
-        entry.timer.unref?.();
       }
       const message: Record<string, unknown> = { id, method };
       if (params !== undefined) message.params = params;

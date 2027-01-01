@@ -156,19 +156,20 @@ test('stage context keeps every goal title in the bounded Frame section', () => 
   }
 });
 
-test('Frame context states capability grant availability and keeps repo work Frame within budget', () => {
-  const workPath = fileURLToPath(new URL('../../../attention/frames/work.md', import.meta.url));
-  const repoWork = parseFrameContent(readFileSync(workPath, 'utf8'));
-  assert.equal(repoWork.raw.preset, undefined, 'repo work Frame stays hand-authored without a preset default');
-  assert.equal(repoWork.capabilityGrants, undefined, 'repo work Frame stays without an explicit grant');
+test('Frame context states capability grant availability and keeps the public hand-authored work example within budget', () => {
+  const examplePath = fileURLToPath(new URL('../../../attention/examples/work.example.md', import.meta.url));
+  // The template is intentionally tracked; activate it only in memory for the context-build test.
+  const repoWork = parseFrameContent(readFileSync(examplePath, 'utf8').replace(/^status: draft$/m, 'status: active'));
+  assert.equal(repoWork.raw.preset, undefined, 'public work example stays hand-authored without a preset default');
+  assert.equal(repoWork.capabilityGrants, undefined, 'public work example stays without an explicit grant');
   const judgePack = buildStageContextPack({ stage: 'judge', request: questionRequest(), frame: repoWork });
   const frameSection = judgePack.sections.find(s => s.id === 'frame')!;
-  assert.equal(frameSection.truncated, false, 'repo work Frame section must not truncate');
+  assert.equal(frameSection.truncated, false, 'public work example Frame section must not truncate');
   assert.equal(frameSection.chars, frameSection.rawChars);
   assert.equal(frameSection.omittedChars, 0);
-  assert.equal(frameSection.rawChars <= DEFAULT_STAGE_CONTEXT_BUDGET.frame, true, `repo work Frame section ${frameSection.rawChars}/${DEFAULT_STAGE_CONTEXT_BUDGET.frame}`);
+  assert.equal(frameSection.rawChars <= DEFAULT_STAGE_CONTEXT_BUDGET.frame, true, `work example Frame section ${frameSection.rawChars}/${DEFAULT_STAGE_CONTEXT_BUDGET.frame}`);
   const margin = DEFAULT_STAGE_CONTEXT_BUDGET.frame - frameSection.rawChars;
-  assert.equal(margin >= 80, true, `repo work Frame section margin ${margin} chars must be >= 80`);
+  assert.equal(margin >= 80, true, `work example Frame section margin ${margin} chars must be >= 80`);
   const line = judgePack.text.split('\n').find(l => l.startsWith('frame.capabilityGrants: '))!;
   assert.ok(line, 'Judge Frame section carries the capability availability line');
   assert.equal(line, 'frame.capabilityGrants: m10.source_return=not_granted', 'compact authorization status only');
