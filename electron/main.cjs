@@ -6,6 +6,7 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const { daemonSpawnOptions, terminateDaemon } = require('./daemon-control.cjs');
+const { applicationMenuTemplate, loginItemSettings } = require('./platform.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEV_ATTENTION = path.join(ROOT, 'attention');
@@ -63,6 +64,9 @@ let quitting = false;
 let hookBackup = null;
 const HIDDEN = process.argv.includes('--hidden') && !SMOKE;
 const ICON = [path.join(ROOT, 'icon.png'), path.join(ROOT, 'build', 'icon.png')].find(p => fs.existsSync(p)) || path.join(ROOT, 'icon.png');
+const TRAY_ICON = process.platform === 'darwin'
+  ? ([path.join(ROOT, 'trayTemplate.png'), path.join(ROOT, 'build', 'trayTemplate.png')].find(p => fs.existsSync(p)) || ICON)
+  : ICON;
 app.setAppUserModelId('app.hozo.attention');
 
 const LOG = path.join(STATE_DIR, 'app-main.log');
@@ -227,12 +231,17 @@ function showWindow() {
 function createTray() {
   if (SMOKE) return;
   try {
-    const image = nativeImage.createFromPath(ICON);
+    const image = nativeImage.createFromPath(TRAY_ICON);
     if (image.isEmpty()) {
-      log('tray icon missing', ICON);
+      log('tray icon missing', TRAY_ICON);
       return;
     }
-    tray = new Tray(image.resize({ width: 16, height: 16 }));
+    if (process.platform === 'darwin' && TRAY_ICON !== ICON) {
+      image.setTemplateImage(true);
+      tray = new Tray(image);
+    } else {
+      tray = new Tray(image.resize({ width: 16, height: 16 }));
+    }
     tray.setToolTip('Hozo');
     const menu = Menu.buildFromTemplate([
       { label: 'Open Hozo', click: showWindow },
@@ -243,7 +252,7 @@ function createTray() {
         checked: app.getLoginItemSettings().openAtLogin,
         click: item => {
           try {
-            app.setLoginItemSettings({ openAtLogin: item.checked, path: process.execPath, args: ['--hidden'] });
+            app.setLoginItemSettings(loginItemSettings(item.checked, process.platform));
             log('start at login', item.checked);
           } catch (error) {
             log('login item failed', error && error.message ? error.message : error);
@@ -273,7 +282,7 @@ function forceDaemonRestart(reason) {
   const proc = daemon;
   daemon = null;
   daemonPid = null;
-  try { spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+  if (!terminateDaemon(proc.pid)) log('daemon force terminate failed', proc.pid);
   scheduleDaemonRestart();
 }
 
@@ -397,7 +406,8 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     log('app ready');
     try { app.setAccessibilitySupportEnabled(true); } catch {}
-    Menu.setApplicationMenu(null);
+    const menuTemplate = applicationMenuTemplate(process.platform);
+    Menu.setApplicationMenu(menuTemplate ? Menu.buildFromTemplate(menuTemplate) : null);
     const hookPort = await freePort();
     let uiPort = await freePort();
     if (uiPort === hookPort) uiPort = await freePort();

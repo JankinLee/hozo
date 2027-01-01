@@ -1,0 +1,23 @@
+appId: app.hozo.attention
+productName: Hozo
+copyright: Copyright © Hozo contributors
+directories:
+  app: release/mac-app
+  output: release/mac-alpha
+  buildResources: build
+files:
+  - "**/*"
+asar: false
+npmRebuild: false
+mac:
+  icon: build/icon.icns
+  category: public.app-category.productivity
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  forceCodeSigning: false
+  target:
+    - target: dir
+      arch:
+        - arm64
+  artifactName: Hozo-${version}-mac-${arch}.${ext}

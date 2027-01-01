@@ -2,10 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { daemonSpawnOptions, terminateDaemon }: any = require('../../../electron/daemon-control.cjs');
+const { applicationMenuTemplate, loginItemSettings }: any = require('../../../electron/platform.cjs');
 
 test('Electron daemon control: POSIX spawn detaches for process-group stop; Windows keeps taskkill semantics', () => {
   assert.deepEqual(daemonSpawnOptions('darwin'), { windowsHide: true, detached: true });
@@ -51,4 +53,43 @@ test('Electron daemon control: terminateDaemon actually stops a child spawned wi
   } finally {
     if (child.exitCode === null) { try { child.kill('SIGKILL'); } catch {} }
   }
+});
+
+test('Electron platform: login items keep Windows hidden-start args and use native macOS settings', () => {
+  assert.deepEqual(loginItemSettings(true, 'win32', 'C:\\Apps\\Hozo\\Hozo.exe'), {
+    openAtLogin: true,
+    path: 'C:\\Apps\\Hozo\\Hozo.exe',
+    args: ['--hidden'],
+  });
+  assert.deepEqual(loginItemSettings(false, 'win32', 'C:\\Apps\\Hozo\\Hozo.exe'), {
+    openAtLogin: false,
+    path: 'C:\\Apps\\Hozo\\Hozo.exe',
+    args: ['--hidden'],
+  });
+  assert.deepEqual(loginItemSettings(true, 'darwin', '/Applications/Hozo.app/Contents/MacOS/Hozo'), { openAtLogin: true });
+  assert.deepEqual(loginItemSettings(false, 'darwin'), { openAtLogin: false });
+  assert.deepEqual(loginItemSettings(true, 'linux'), { openAtLogin: true });
+});
+
+test('Electron platform: macOS gets a standard application menu and other platforms keep the chromeless window', () => {
+  assert.equal(applicationMenuTemplate('win32'), null);
+  assert.equal(applicationMenuTemplate('linux'), null);
+  assert.deepEqual(applicationMenuTemplate('darwin').map((entry: any) => entry.role), [
+    'appMenu',
+    'editMenu',
+    'viewMenu',
+    'windowMenu',
+  ]);
+});
+
+test('Electron main: force restart and login/menu use platform helpers, with no direct taskkill fallback', () => {
+  const source = readFileSync(new URL('../../../electron/main.cjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /\btaskkill\b/);
+  const forceRestart = source.slice(source.indexOf('function forceDaemonRestart'));
+  assert.match(forceRestart, /terminateDaemon\(proc\.pid\)/);
+  const terminateAt = forceRestart.indexOf('terminateDaemon(proc.pid)');
+  assert.ok(terminateAt > forceRestart.indexOf('const proc = daemon'));
+  assert.ok(forceRestart.indexOf('scheduleDaemonRestart()', terminateAt) > terminateAt);
+  assert.match(source, /applicationMenuTemplate\(process\.platform\)/);
+  assert.match(source, /loginItemSettings\(item\.checked, process\.platform\)/);
 });

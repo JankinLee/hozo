@@ -32,6 +32,8 @@
   "smoke:first-run": "node scripts/cli-web-first-run-smoke.mjs",
   "smoke:magpie": "node --import tsx scripts/magpie-gateway-smoke.mjs",
   "package:mac-preview": "node scripts/package-mac-preview.mjs",
+  "package:mac-alpha": "node scripts/package-mac-alpha.mjs",
+  "smoke:electron-mac": "node scripts/electron-mac-smoke.mjs",
     "app": "node scripts/app.cjs",
     "app:smoke": "node scripts/app.cjs --smoke",
     "init": "tsx src/init.ts",

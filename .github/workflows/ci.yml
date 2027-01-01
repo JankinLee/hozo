@@ -98,3 +98,29 @@ jobs:
 
       - name: Run CLI/HTTP first-run smoke (env key, isolated temp data, no PowerShell)
         run: pnpm smoke:first-run
+
+      - name: Package unsigned macOS arm64 Electron alpha (ad-hoc signed)
+        run: pnpm package:mac-alpha
+
+      - name: Verify Electron app bundle metadata and ad-hoc signature
+        run: |
+          APP="$(find release/mac-alpha -type d -name Hozo.app -prune -print | head -n 1)"
+          test -n "$APP"
+          test -x "$APP/Contents/MacOS/Hozo"
+          test -f "$APP/Contents/Resources/icon.icns"
+          test -f "$APP/Contents/Resources/app/attention.cjs"
+          test -f "$APP/Contents/Resources/app/electron/main.cjs"
+          test -f "$APP/Contents/Resources/app/electron/platform.cjs"
+          test -f "$APP/Contents/Resources/app/trayTemplate.png"
+          test -f "$APP/Contents/Resources/app/trayTemplate@2x.png"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = "app.hozo.attention"
+          codesign --verify --deep --strict "$APP"
+          SIGN_INFO="$(codesign -dv --verbose=2 "$APP" 2>&1)"
+          printf '%s\n' "$SIGN_INFO"
+          printf '%s\n' "$SIGN_INFO" | grep -q 'Identifier=app.hozo.attention'
+          printf '%s\n' "$SIGN_INFO" | grep -q 'Signature=adhoc'
+          cd release
+          shasum -a 256 -c SHA256SUMS-mac-alpha.txt
+
+      - name: Run packaged Electron smoke (isolated HOME, real window, screenshot, clean stop)
+        run: pnpm smoke:electron-mac
