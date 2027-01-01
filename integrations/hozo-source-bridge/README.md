@@ -1,6 +1,6 @@
 # hozo-source-bridge（本地原型）
 
-> 状态：**本地原型，未发布、未提交/推送**。已在临时隔离环境用真实 Hozo daemon（注入 judgeFn、未发真实模型请求、未使用 live 数据）验证：通过 Sources UI 后端路由 `POST /api/sources/add` 添加来源 → baseline → bridge 提交 → request_received/Judge/allocation，并在 `/api/status.sources` 看到该来源（enabled/detected + 轮询时间戳）；尚未在真实浏览器 DOM 中点击 Sources UI 查看请求卡，也尚未在外部 MCP 宿主接入验收。当前只实现“提交注意力请求”的软通道（submit-only）：不返回用户决定、不回写来源、不拦截或代替任何原生审批，也不接管 Hozo 的 Frame、判断、预算、窗口、回执或来源配置。
+> 状态：**公开源码原型（GitHub `JankinLee/hozo`，`integrations/hozo-source-bridge/`，随 commit `32b60db` 公开）；npm 尚未发布**。已在临时隔离环境用真实 Hozo daemon（注入 judgeFn、未发真实模型请求、未使用 live 数据）验证：通过 Sources UI 后端路由 `POST /api/sources/add` 添加来源 → baseline → bridge 提交 → request_received/Judge/allocation，并在 `/api/status.sources` 看到该来源（enabled/detected + 轮询时间戳）；尚未在真实浏览器 DOM 中点击 Sources UI 查看请求卡，也尚未在外部 MCP 宿主接入验收。当前只实现“提交注意力请求”的软通道（submit-only）：不返回用户决定、不回写来源、不拦截或代替任何原生审批，也不接管 Hozo 的 Frame、判断、预算、窗口、回执或来源配置。
 
 ## 它是什么
 
@@ -45,7 +45,7 @@ Hozo 的通用 JSONL 来源在首次扫描时会把已有行当作 baseline 跳�
      }
    }
    ```
-   本仓库尚未发布 npm，以上是当前本地运行方式。`npm pack`/安装后的包提供两个 bin：`hozo-source-bridge`（CLI）与 `hozo-source-bridge-mcp`（MCP Server）；发布前请继续使用仓库路径。
+   本仓库尚未发布 npm，以上是当前本地/源码运行方式；源码已在公开 GitHub 仓库中。`npm pack`/安装后的包提供两个 bin：`hozo-source-bridge`（CLI）与 `hozo-source-bridge-mcp`（MCP Server）；npm 发布前请继续使用仓库路径或本地打包产物。
 4. 调用 `hozo_request_attention`。每次调用追加一行，例如：
    ```json
    {"attentionId":"bridge-abc123","status":"pending","summary":"需要你确认发布窗口；这是软通道通知，不会返回决定。"}
@@ -79,5 +79,5 @@ node --import ./scripts/test-clock.mjs --import tsx --test --test-concurrency=1 
 
 - 真实浏览器 DOM 中通过 Sources UI 点击添加/启用并看到来源页与请求卡（尚未验收；已用真实 daemon 的 `/api/sources/add` API 与 `/api/status.sources` 验证后端路径，不是 DOM 验收）；
 - 真实第三方 MCP 客户端接入（尚未验收，仅有协议级 stdio 测试）；
-- 版本化与发布（npm / GitHub 发布）尚未做，需先获得提交/推送授权；本地 `npm pack` 0.1.0（12365 bytes）及临时离线安装已验证：tarball 含 LICENSE/package.json/README.md/bridge.mjs/cli.mjs/mcp-server.mjs，安装后两个 bin 存在，`hozo-source-bridge --help` 退出 0。
+- GitHub 公开源码已发布（commit `32b60db`）；npm 发布尚未做（本机 `npm whoami` 返回 ENEEDAUTH，需先登录 npm）；本地 `npm pack` 0.1.0（12365 bytes）及临时离线安装已验证：tarball 含 LICENSE/package.json/README.md/bridge.mjs/cli.mjs/mcp-server.mjs，安装后两个 bin 存在，`hozo-source-bridge --help` 退出 0。
 - 之后若要“返回用户决定”，需要单独设计 Hozo 的 agent-initiated 回答/等待路径与真实来源回执语义，不能由本桥或 MCP 工具自行伪造。

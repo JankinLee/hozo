@@ -1,6 +1,6 @@
 # Magpie Agent plugin: Hozo
 
-> 状态：**已在本机 Magpie 0.1.8185 上本地安装并通过 CLI 验证选型、配置写入/恢复**（Hozo 行出现在 `magpie ls`）；尚未发布 npm、尚未给 GitHub 仓打 `magpie-plugin` topic、未在 Magpie 插件页/UI Agents 页点击验收。插件只管理 Hozo 的 Judge/Prepare 模型配置；不接收、不转发 Hozo 的注意力请求、审批、提问、回复或回执，也不是 Magpie 的 Source/工具插件。
+> 状态：**已在本机 Magpie 0.1.8185 上本地安装并通过 CLI 验证选型、配置写入/恢复**（Hozo 行出现在 `magpie ls`），源码已公开在 GitHub 仓库 `JankinLee/hozo` 并添加了 `magpie-plugin` topic；**npm 尚未发布**，因此作为大仓子目录插件尚未在 Magpie 插件页/市场发现，也未在 UI Agents 页点击验收。插件只管理 Hozo 的 Judge/Prepare 模型配置；不接收、不转发 Hozo 的注意力请求、审批、提问、回复或回执，也不是 Magpie 的 Source/工具插件。
 
 ## 用途
 
@@ -30,14 +30,14 @@ magpie hozo disconnect
 ```
 
 - 官方插件约定参考：https://usemagpie.ai/docs/zh/plugins （Agent 插件与发布/上架一节；`agent` + `connect({gateway, model})`，纯 Agent 插件只在 `package.json` 声明 `magpie.agent`）。
-- 本机 Magpie 0.1.8185 的真实验证使用 CLI；UI Agents 页点击选择和插件市场安装未验收。GitHub 仓库尚未添加 `magpie-plugin` topic、未发布 npm。
+- 本机 Magpie 0.1.8185 的真实验证使用 CLI；UI Agents 页点击选择和插件市场安装未验收。GitHub 仓库已添加 `magpie-plugin` topic；未发布 npm。
 
-## 发布准备（未发布，未上架）
+## 发布准备（源码与 topic 已公开；npm 未发布）
 
 - **大仓文件夹发现**：官方文档明确，插件在大仓库子目录时，需在**仓库根目录**放 `magpie-plugin.json` 写明文件夹（本仓库已添加 `{"path":"integrations/magpie-hozo-agent"}`）；该文件夹插件还必须发布到 npm，且 `package.json` 的 `repository` 指向本仓库，才会在 Magpie 插件页显示（无法从 GitHub 只安装一个文件夹）。
 - 本插件 `package.json` 已写 `repository.url=https://github.com/JankinLee/hozo.git`、`repository.directory=integrations/magpie-hozo-agent`、`keywords` 含 `magpie-plugin`/`magpie-agent`、`license=Apache-2.0` 并带 `LICENSE` 文件。
 - 本地 `npm pack` 验证：`magpie-agent-hozo-0.1.0.tgz`（7259 bytes），含 `LICENSE`、`agent.js`、`package.json`、`README.md`（移除 `main` 后仍可打包；需在提交后重新 pack 确认最终包）。
-- **尚未做**：发布 npm、给 GitHub 仓库添加 `magpie-plugin` topic、在运行中的 Magpie 中从插件页/Agents UI 点击安装或选择；官方 GitHub 插件展示会标注为非官方/社区提交，不代表 Magpie 审核或认证。
+- **尚未做**：发布 npm（本机 `npm whoami` 返回 ENEEDAUTH，需先登录 npm）；在运行中的 Magpie 中从插件页/Agents UI 点击安装或选择。源码与 `magpie-plugin` topic 已公开；官方 GitHub 插件展示会标注为非官方/社区提交，不代表 Magpie 审核或认证。大仓子目录插件仍需 npm 发布 + repository 指向本仓库才会显示，因此当前不声称插件页可发现/可安装。
 
 ## 边界
 
