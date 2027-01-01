@@ -53,6 +53,9 @@ jobs:
       - name: Run CLI/HTTP first-run smoke (env key, isolated temp data)
         run: pnpm smoke:first-run
 
+      - name: Install Electron runtime for packaging
+        run: node node_modules/electron/install.js
+
       - name: Build portable package and NSIS installer
         run: pnpm package:nsis
 

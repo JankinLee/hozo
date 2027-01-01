@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import { HozoConfigSchema, type HozoConfig } from './schema.js';
 
 export const CONFIG_FILE = 'hozo.config.json';
+const quietConfigLog = process.env.HOZO_TEST_QUIET_CONFIG_LOG === '1';
 
 export type ConfigSourceKind = 'explicit' | 'user' | 'install' | 'cwd';
 export interface ConfigSource {
@@ -169,8 +170,10 @@ function substituteEnvVars(obj: unknown): unknown {
 export function loadConfig(path?: string): HozoConfig {
   const file = path ?? defaultConfigPath();
   if (!fs.existsSync(file)) {
-    console.log(`  未找到 ${file}，使用默认配置`);
-    console.log('  运行 pnpm run init 生成配置文件\n');
+    if (!quietConfigLog) {
+      console.log(`  未找到 ${file}，使用默认配置`);
+      console.log('  运行 pnpm run init 生成配置文件\n');
+    }
     return HozoConfigSchema.parse({});
   }
 
@@ -193,6 +196,6 @@ export function loadConfig(path?: string): HozoConfig {
     process.exit(1);
   }
 
-  console.log(`  ✓ 已加载 ${file}`);
+  if (!quietConfigLog) console.log(`  ✓ 已加载 ${file}`);
   return result.data;
 }

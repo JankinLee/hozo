@@ -1,6 +1,10 @@
 // Pin the local timezone used by the test fixtures (window/quiet/sentinel scheduling) so
 // the suite behaves the same on UTC CI runners. Node honors runtime TZ changes here.
 process.env.TZ = process.env.HOZO_TEST_TZ || 'Asia/Singapore';
+// Node 22's test runner multiplexes raw child stdout with its framed report messages. Config-load
+// chatter from many daemon fixtures is enough to hit its known FF 0F framing-desync bug on macOS.
+// Keep that noise out of test logs; product CLI output is unchanged outside the test preload.
+process.env.HOZO_TEST_QUIET_CONFIG_LOG = '1';
 
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';

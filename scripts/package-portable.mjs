@@ -28,11 +28,39 @@ function findElectronDist(root) {
   throw new Error('Electron dist not found; run node node_modules/electron/install.js');
 }
 
+function findElectronPackage(root) {
+  const direct = join(root, 'node_modules', 'electron');
+  if (existsSync(join(direct, 'install.js'))) return direct;
+  const pnpm = join(root, 'node_modules', '.pnpm');
+  if (existsSync(pnpm)) {
+    for (const name of readdirSync(pnpm)) {
+      if (!name.startsWith('electron@')) continue;
+      const dir = join(pnpm, name, 'node_modules', 'electron');
+      if (existsSync(join(dir, 'install.js'))) return dir;
+    }
+  }
+  return null;
+}
+
+function ensureElectronDist(root) {
+  try {
+    return findElectronDist(root);
+  } catch (error) {
+    const electronDir = findElectronPackage(root);
+    if (!electronDir) throw error;
+    // pnpm does not run electron's binary download automatically (it is not a lifecycle script).
+    // Fetch the runtime on demand so a clean checkout can still run package:portable / package:nsis.
+    console.log('Electron dist missing; installing runtime via ' + join(electronDir, 'install.js'));
+    execFileSync(process.execPath, [join(electronDir, 'install.js')], { cwd: root, stdio: 'inherit', env: process.env });
+    return findElectronDist(root);
+  }
+}
+
 const root = process.cwd();
 const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const out = join(root, 'release', 'Hozo');
 const app = join(out, 'resources', 'app');
-const electronDist = findElectronDist(root);
+const electronDist = ensureElectronDist(root);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
