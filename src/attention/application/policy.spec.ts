@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { inferPolicyRef, loadPolicies, policyHealth, policyHitStats, type PolicyLibrary } from './policy.js';
@@ -205,8 +205,16 @@ test('loaded Frames enforce library-active in the runtime policy gate and refres
   const dir = mkdtempSync(join(tmpdir(), 'hozo-pol-runtime-gate-'));
   const libraryPath = join(dir, 'policies.yaml');
   const framePath = join(dir, 'frame.md');
+  let writeTick = 0;
+  const writeLibrary = (text: string) => {
+    writeFileSync(libraryPath, text);
+    // Two same-size writes in the same millisecond can keep the same mtime on Windows. Bump the
+    // explicit mtime so this test deterministically exercises the runtime cache's mtime refresh.
+    const stamp = new Date(Date.UTC(2026, 11, 30, 0, 0, ++writeTick));
+    utimesSync(libraryPath, stamp, stamp);
+  };
   writeFileSync(framePath, maintenanceFrame.replace('[P-ATTN-01, P-ATTN-02, P-ATTN-03, P-ATTN-04, P-ATTN-06, P-ATTN-99]', '[P-ATTN-02, P-ATTN-04]'));
-  writeFileSync(libraryPath, 'version: 1\nasOf: 2026-12-30\nstatus: active\npolicies:\n  - { id: P-ATTN-02, rule: absorb, status: active, reviewAt: "2099-01-01" }\n  - { id: P-ATTN-04, rule: merge, status: retired }\ninvariants: []\nconstitutional: []\n');
+  writeLibrary('version: 1\nasOf: 2026-12-30\nstatus: active\npolicies:\n  - { id: P-ATTN-02, rule: absorb, status: active, reviewAt: "2099-01-01" }\n  - { id: P-ATTN-04, rule: merge, status: retired }\ninvariants: []\nconstitutional: []\n');
   const prev = process.env.HOZO_POLICIES;
   process.env.HOZO_POLICIES = libraryPath;
   try {
@@ -214,13 +222,13 @@ test('loaded Frames enforce library-active in the runtime policy gate and refres
     assert.equal(isPolicyEffective(frame, 'P-ATTN-02'), true);
     assert.equal(isPolicyEffective(frame, 'P-ATTN-04'), false, 'Frame confirmation + implementation is not enough when library marks it retired');
     assert.deepEqual([...effectivePolicyIds(frame)].sort(), ['P-ATTN-02']);
-    writeFileSync(libraryPath, 'version: 1\nasOf: 2026-12-30\nstatus: active\npolicies:\n  - { id: P-ATTN-02, rule: absorb, status: retired }\n  - { id: P-ATTN-04, rule: merge, status: active, reviewAt: "2099-01-01" }\ninvariants: []\nconstitutional: []\n');
+    writeLibrary('version: 1\nasOf: 2026-12-30\nstatus: active\npolicies:\n  - { id: P-ATTN-02, rule: absorb, status: retired }\n  - { id: P-ATTN-04, rule: merge, status: active, reviewAt: "2099-01-01" }\ninvariants: []\nconstitutional: []\n');
     const refreshed = loadFrame(framePath);
     assert.deepEqual([...effectivePolicyIds(refreshed)].sort(), ['P-ATTN-04'], 'mtime change reloads the active library view');
-    writeFileSync(libraryPath, 'version: 1\nasOf: 2026-12-30\nstatus: paused\npolicies:\n  - { id: P-ATTN-02, rule: absorb, status: active }\n  - { id: P-ATTN-04, rule: merge, status: active }\ninvariants: []\nconstitutional: []\n');
+    writeLibrary('version: 1\nasOf: 2026-12-30\nstatus: paused\npolicies:\n  - { id: P-ATTN-02, rule: absorb, status: active }\n  - { id: P-ATTN-04, rule: merge, status: active }\ninvariants: []\nconstitutional: []\n');
     assert.deepEqual([...effectivePolicyIds(loadFrame(framePath))], [], 'an inactive whole library turns all policies off');
     assert.deepEqual(policyHealth(loadPolicies(libraryPath), loadFrame(framePath), {}, new Date('2026-12-30T00:00:00.000Z')).effective, [], 'health effective matches the inactive-library runtime gate');
-    writeFileSync(libraryPath, 'version: 1\npolicies: [\n');
+    writeLibrary('version: 1\npolicies: [\n');
     assert.deepEqual([...effectivePolicyIds(loadFrame(framePath))], [], 'a present but unreadable library fails closed');
   } finally {
     if (prev === undefined) delete process.env.HOZO_POLICIES; else process.env.HOZO_POLICIES = prev;
