@@ -1,5 +1,5 @@
 /**
- * Magpie Agent plugin for Hozo (local scaffold; not yet verified against a running Magpie).
+ * Magpie Agent plugin for Hozo (verified against Magpie 0.1.8185 via CLI and the Agents UI).
  *
  * Magpie's Agent plugin contract: `agent` describes where the agent keeps its model config,
  * and `connect({gateway, model})` returns key paths written next to the selected model.
