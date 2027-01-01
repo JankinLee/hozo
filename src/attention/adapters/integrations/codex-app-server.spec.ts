@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn as nodeSpawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -1005,7 +1005,7 @@ test('stdio transport: shell:false spawn with cwd/env, real pipes, handshake/req
     client = new CodexAppServerClient(transport, { requestTimeoutMs: 3000 });
     const initialized = await client.initialize();
     assert.equal(initialized.userAgent, 'fake-codex/0.179.0');
-    assert.equal(initialized.cwd, workDir, 'spawn cwd is passed to the child');
+    assert.equal(initialized.cwd, realpathSync(workDir), 'spawn cwd is passed to the child (macOS /var is canonicalized to /private/var)');
     assert.equal(initialized.envFlag, 'from-option', 'spawn env is passed to the child');
     assert.equal(client.ready, true);
     const started = await client.threadStart({ cwd: workDir, approvalPolicy: 'on-request', sandbox: 'read-only' });

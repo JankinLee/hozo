@@ -2097,7 +2097,7 @@ async function withRealDom<T>(url: string, run: (ev: (expr: string) => Promise<a
   const WebSocketCtor = (globalThis as any).WebSocket;
   if (typeof WebSocketCtor !== 'function') throw new Error('Node WebSocket unavailable');
   const profile = mkdtempSync(join(tmpdir(), 'hozo-ui-dom-'));
-  const child = spawn(exe, ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
+  const child = spawn(exe, ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
   let stderr = '';
   let ws: any;
   let seq = 0;
@@ -5229,10 +5229,12 @@ test('P2 EN reason labels: paused/deferred/digest/handled/closed rows are locali
       assert.match(technical.meta, /Handling: Accepted/);
       assert.equal((rows['missedList'] || []).some(r => r.title.includes('EN label p2-error')), false, 'machine error is not in Expired');
       await ev("var ns=document.getElementById('nowSearch'); ns.value='p2-error-due'; ns.dispatchEvent(new Event('input',{bubbles:true})); true");
+      await domWait(ev, "document.getElementById('nowSearchResults').textContent.indexOf('p2-error-due') >= 0", 'technical search candidate appears', 4000);
       const searchText = await ev("document.getElementById('nowSearchResults').textContent");
       assert.match(searchText, /Other windows · Anomaly record/, 'due technical search candidate is labeled as an anomaly record under Other windows');
       assert.equal(/Current window/.test(searchText), false, 'due technical search candidate is not labeled Current window: ' + String(searchText).slice(0, 300));
       await ev("var ns=document.getElementById('nowSearch'); ns.value='p2-defer-user'; ns.dispatchEvent(new Event('input',{bubbles:true})); true");
+      await domWait(ev, "document.getElementById('nowSearchResults').textContent.indexOf('p2-defer-user') >= 0", 'deferred search candidate appears', 4000);
       const searchDeferred = await ev("document.getElementById('nowSearchResults').textContent");
       assert.match(searchDeferred, /Other windows · Deferred · Source: you/, 'deferred search candidate uses its bucket and source, not the raw due flag');
       assert.equal(/Current window/.test(searchDeferred), false, 'deferred item whose allocation is due is still outside the current window');

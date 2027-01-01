@@ -40,7 +40,7 @@ async function withRealDom<T>(url: string, run: (ev: (expr: string) => Promise<a
   const WebSocketCtor = (globalThis as any).WebSocket;
   if (typeof WebSocketCtor !== 'function') throw new Error('Node WebSocket unavailable');
   const profile = mkdtempSync(join(tmpdir(), 'hozo-codex-reply-ui-dom-'));
-  const child = spawn(exe, ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
+  const child = spawn(exe, ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
   let stderr = '';
   let ws: any;
   let seq = 0;

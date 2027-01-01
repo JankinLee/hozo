@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, linkSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, linkSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Ledger } from '../infrastructure/ledger.js';
@@ -23,6 +23,8 @@ export function sha256Text(text: string): string {
 }
 
 export function writeTextAtomic(target: string, text: string): void {
+  // Respect a read-only existing target on POSIX too: rename over it would otherwise bypass the file mode.
+  if (existsSync(target)) accessSync(target, constants.W_OK);
   const tmp = target + '.tmp-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(16).slice(2);
   try {
     writeFileSync(tmp, text, 'utf8');

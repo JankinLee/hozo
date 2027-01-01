@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { configSourceCandidates, defaultConfigPath, ensureUserEnvTemplate, envSourceCandidates, loadEnvFiles, resolvedConfigSource } from './loader.js';
@@ -10,7 +10,7 @@ function envFor(dir: string): NodeJS.ProcessEnv {
 }
 
 test('config discovery: explicit HOZO_CONFIG > user home > install/exe dir > cwd', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'hozo-config-precedence-'));
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'hozo-config-precedence-'));
   const home = join(dir, 'home'); const install = join(dir, 'install'); const cwd = join(dir, 'cwd');
   mkdirSync(home, { recursive: true }); mkdirSync(install, { recursive: true }); mkdirSync(cwd, { recursive: true });
   const explicit = join(dir, 'explicit.json');
