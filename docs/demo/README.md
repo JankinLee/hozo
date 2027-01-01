@@ -4,7 +4,7 @@
 
 [Watch the 2-minute demo (Chinese narration, 1600×900, 2:13)](hozo-claude-code-demo.mp4) · [Transcript](transcript-zh.md)
 
-> Real run captured on Windows, 2027-01-02: **Claude Code 2.1.283** → **Hozo 1.1.0 daemon + real Web UI** → **LLM Judge/Prepare via Magpie 0.1.8185 (`deepseek/deepseek-flash`)** → human **Allow once** click → Claude continues → Hozo records a real source receipt.
+> Real run captured on Windows, 2027-01-02: **Claude Code 2.1.283** → **Hozo 1.1.0 daemon + real Web UI** → **LLM Judge/Prepare via Magpie 0.1.8185 (`deepseek/deepseek-flash`)** → **Allow once** click in the real Hozo UI → Claude continues → Hozo records a real source receipt.
 
 ## What happens in the run
 
@@ -61,5 +61,5 @@ The repository copies of the screenshots and evidence in this directory come fro
 
 - **This is an automated real run, not a human usability study.** The script clicks the same **允许一次** button a user sees in Chrome; the Claude Code process, Hozo daemon/UI/ledger, Magpie model calls, and source receipt are real.
 - **The terminal slide in the video is a rendered run summary** from the actual evidence, not a terminal screen recording. The Hozo UI screenshots are direct captures from the real Chrome session. The video is a narrated replay built from those captures and evidence.
-- **Hozo intentionally lacks raw tool arguments** for Claude `PermissionRequest`. The Judge marks the missing command body and refuses to auto-approve; the human is still asked even though the demo operator knows the command. That limitation is part of the story, not hidden.
+- **Hozo intentionally lacks raw tool arguments** for Claude `PermissionRequest`. The Judge marks the missing command body and refuses to auto-approve; the user is still asked even though the demo operator knows the command. That limitation is part of the story, not hidden.
 - **Not a claim of Mac desktop, Electron, signing, or community acceptance.** The Mac preview and its limits are documented in [docs/MAC-PREVIEW.md](../MAC-PREVIEW.md); external users/contributions and 7-day evidence remain separate G3 work.
