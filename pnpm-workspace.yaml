@@ -7,6 +7,7 @@ overrides:
   semver: 7.8.6
   tar: 8.1.9
   undici: 6.29.2
+  ws: 8.23.4
 minimumReleaseAgeExclude:
   - '@ai-sdk/gateway@2.0.192'
   - ai@5.0.301
