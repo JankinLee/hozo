@@ -5238,6 +5238,10 @@ test('P2 EN reason labels: paused/deferred/digest/handled/closed rows are locali
       const searchDeferred = await ev("document.getElementById('nowSearchResults').textContent");
       assert.match(searchDeferred, /Other windows · Deferred · Source: you/, 'deferred search candidate uses its bucket and source, not the raw due flag');
       assert.equal(/Current window/.test(searchDeferred), false, 'deferred item whose allocation is due is still outside the current window');
+      await ev("document.getElementById('refresh').click(); true");
+      await domWait(ev, "window.__hozoLoadBusy === false && document.getElementById('nowSearchResults').textContent.indexOf('p2-defer-user') >= 0", 'deferred search candidate survives a background refresh', 4000);
+      const searchAfterRefresh = await ev("document.getElementById('nowSearchResults').textContent");
+      assert.match(searchAfterRefresh, /Other windows · Deferred · Source: you/, 'refresh keeps the user query results instead of silently clearing them');
     });
     const status = await (await fetch(ui.url + 'api/status')).json() as any;
     const items = status.surface.groups.flatMap((g: any) => g.items || []);
