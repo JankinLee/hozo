@@ -68,7 +68,7 @@ export function resolvedConfigSource(env: NodeJS.ProcessEnv = process.env): Conf
 export const USER_ENV_TEMPLATE = [
   '# Hozo user environment template (created by Hozo setup; fill values locally, never commit).',
   '# This file is loaded before install-directory/cwd .env fallbacks; explicit process env still wins.',
-  '# Fill the real API key here (or use Hozo Settings -> Model, which stores it DPAPI-protected in hozo.config.json).',
+      '# Fill the real API key here (or use Hozo Settings -> Model, which stores it platform-protected in hozo.config.json: Windows DPAPI or macOS Keychain).',
   '',
   'DEEPSEEK_API_KEY=',
   '',

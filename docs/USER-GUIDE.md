@@ -282,7 +282,7 @@ workspace/             # state / outbox / 诊断截图
 | 域切换无效 | 目标 `frames/<domain>.md` 是否存在；Domain 面板是否高亮 |
 | 端口冲突 | 应用用动态端口；CLI 用 `--port` / `--ui-port` |
 | 想看 judge / prepare / 路由 / 成本 | 顶层 **观测**（Observability）：`概览 / 路由 / 判断与转化 / 请求` 四子页，带 `今天 / 24 小时 / 7 天 / 30 天 / 全部` 时间范围与 5 秒刷新（`更新于 HH:MM:SS`）。judge 汇总按所选区间重算（不再只算最近 50 条）；`judge` 数据在 `workspace/state/judge-spans.jsonl`，prepare 来自 ledger 的 `prepared` 事件；详情见 §4.2 |
-| 想换模型 | **Settings → Model**：页首显示 **Hozo 未就绪 · 已就绪 N / 2** 与每阶段 chip；两个阶段分别配置 provider（deepseek/openai/custom/mock）、model、baseURL、key，保存写入 `hozo.config.json` 的 `attention.*`，新 key 用 Windows DPAPI 保护（`dpapi:` 密文），页面只显示是否已保存，API 不返回任何密钥或尾号；表单预填生效值（继承全局 model / 环境变量），留空 key 保持不变。**「已就绪」是配置齐全，不等于连通**；**Test saved** 用已保存配置做一次最小调用（mock 会提示演示模型不能启用 Hozo、不算就绪）；改字段后先保存才能测；**Protect existing keys** 把旧明文 key 一次性迁移。2/2 后就绪块会按来源状态给出「回到当前窗 →」或「接入来源 →」 |
+| 想换模型 | **Settings → Model**：页首显示 **Hozo 未就绪 · 已就绪 N / 2** 与每阶段 chip；两个阶段分别配置 provider（deepseek/openai/custom/mock）、model、baseURL、key，保存写入 `hozo.config.json` 的 `attention.*`，新 key 用平台密钥存储保护：Windows DPAPI（`dpapi:` 密文）或 macOS Keychain（`keychain:` 引用；当前只经过注入 runner 的单元测试，未在真实 Mac 验证），页面只显示是否已保存，API 不返回任何密钥或尾号；表单预填生效值（继承全局 model / 环境变量），留空 key 保持不变。**「已就绪」是配置齐全，不等于连通**；**Test saved** 用已保存配置做一次最小调用（mock 会提示演示模型不能启用 Hozo、不算就绪）；改字段后先保存才能测；**Protect existing keys** 把旧明文 key 一次性迁移。2/2 后就绪块会按来源状态给出「回到当前窗 →」或「接入来源 →」 |
 | 想换主题 | 顶部 **宣纸 / 夜墨** 按钮切换；同一套布局与字体，只换纸/墨 tokens；默认跟随系统，选择记在 localStorage |
 | 想看卡片 | 判断结论优先：判断结论（无结论时用判断理由）为主标题 + 判断详情 / 建议 / 紧急依据 / 处理方式默认可见；来源原文与原始字段收在「来源原文」折叠里，原始路由记录等收在其中的「技术详情」；有 **展开摘要/细节** 时可直接渐进展开 |
 | 想展开信号 | signal 类 `batch` 请求先给 `signal_line`；`pnpm attention disclose --id <id> --level summary` 展开摘要，`--level detail` 再展开细节 |

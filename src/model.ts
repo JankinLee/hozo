@@ -1,7 +1,7 @@
 import { createDeepSeek } from '@ai-sdk/deepseek';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createMockModel } from './mock-model.js';
-import { unprotectSecret } from './security/secret.js';
+import { protectedSecretPayload, supportedSecretPrefix, unprotectSecret } from './security/secret.js';
 import { loadConfig } from './config/loader.js';
 import { buildProviderOptions } from './config/model-options.js';
 import type { HozoConfig } from './config/schema.js';
@@ -9,8 +9,11 @@ import type { HozoConfig } from './config/schema.js';
 export type AttentionStage = 'judge' | 'prepare';
 
 export function resolveApiKey(cfg: HozoConfig['model']): string {
-  if (cfg.apiKey?.startsWith('dpapi:')) {
-    try { return unprotectSecret(cfg.apiKey.slice(6)).trim(); } catch { return ''; }
+  const protectedPayload = protectedSecretPayload(cfg.apiKey);
+  if (protectedPayload !== undefined) {
+    const prefix = supportedSecretPrefix();
+    if (!prefix || !cfg.apiKey?.startsWith(prefix)) return '';
+    try { return unprotectSecret(protectedPayload).trim(); } catch { return ''; }
   }
   const inline = typeof cfg.apiKey === 'string' ? cfg.apiKey.trim() : '';
   if (inline && !/^\$\{[A-Z0-9_]+\}$/.test(inline)) return inline;

@@ -1,12 +1,12 @@
 # Hozo macOS Developer Preview（CLI + 本地 Web）
 
-> 状态：**开发者预览（developer preview）**。GitHub-hosted macOS 15 arm64 CI 已通过全量顺序测试、真实 Chrome DOM 测试与 CLI/Web 首跑 smoke；尚未在干净真实 Mac 上完成人工端到端首跑验收，Electron mac GUI、Keychain、签名/公证未完成。不要把它当作稳定 Mac 支持或正式 Release。
+> 状态：**开发者预览（developer preview）**。GitHub-hosted macOS 15 arm64 CI 已通过全量顺序测试、真实 Chrome DOM 测试与 CLI/Web 首跑 smoke；尚未在干净真实 Mac 上完成人工端到端首跑验收，真实 Mac 上的 Keychain 验证、Electron mac GUI、签名/公证未完成。不要把它当作稳定 Mac 支持或正式 Release。
 
 ## 适用范围
 
 - 适用于 macOS arm64（Apple Silicon），要求本机有 **Node.js 22+**。
 - 提供 **CLI + 本地 Web UI**，不包含 Electron 桌面壳（Tray/菜单栏/登录项/自动更新/签名版 GUI 尚未移植）。
-- 模型 key 使用 **环境变量 / 用户 `.env`**（`DEEPSEEK_API_KEY`）；**不使用 DPAPI**，macOS Keychain 支持尚未实现。Settings → Model 的「保存 key」在 macOS 上目前会失败；请用 env key。
+- 模型 key 推荐使用 **环境变量 / 用户 `.env`**（`DEEPSEEK_API_KEY`）；不使用 Windows DPAPI。macOS Keychain 后端（通过 `/usr/bin/security -i` 标准输入写入并读回校验，配置中为 `keychain:` 引用）已实现，但目前只经过注入 `security` runner 的单元测试，尚未在真实 Mac 上验证；若 Keychain 不可用或系统拒绝访问，Settings → Model 的保存/迁移会 fail closed 并提示改用 env key。
 - 这个预览没有经过 PowerShell；不依赖任何 Windows 脚本。
 
 ## 安装与首跑（干净 Mac）
@@ -29,12 +29,12 @@
 - **已在 GitHub Actions macOS CI 真实运行**：`verify-macos-arm64`（run [53197866623](https://github.com/JankinLee/hozo/actions/runs/53197866623)，commit `5bd7a94`）在 `macos-15` arm64 runner、Node 22、真实 Chrome 上通过 audit、TypeScript、全量顺序测试（1256 tests / 1238 pass / 0 fail / 18 skipped）与 CLI/HTTP 首跑 smoke（`platform=darwin arch=arm64 modelReadiness=ready graceful=true`）；真实 Chrome DOM 测试未被跳过。**这不等于干净真实 Mac 上的人工端到端首跑验收**；真机人工首跑、Electron mac GUI、Keychain、签名/公证仍待完成。
 - macOS 上普通 PermissionRequest 的 hook、Claude/Codex 真实 host E2E 等仍与本仓库其他平台文档保持一致；未在 Mac 上单独验证的路径不会宣称已通过。
 - `DEEPSEEK_API_KEY` 只应来自环境变量/本地 `.env`；不要写入仓库或共享日志。预览包的 SHA-256 由发布附件 `SHA256SUMS-macos.txt` 提供，并在上传前通过 `shasum -a 256 -c` 校验。
-- 尚未提供 Homebrew Cask、DMG、Electron GUI、Keychain、自动更新或公证；如需要稳定 Mac 版，等待后续 G2 交付记录。
+- 尚未提供 Homebrew Cask、DMG、Electron GUI、自动更新或公证；真实 Mac 上的 Keychain 验证也仍待完成。如需要稳定 Mac 版，等待后续 G2 交付记录。
 
 ## 故障与诊断
 
 - 启动后访问 `http://127.0.0.1:<port>/api/status` 检查 `modelReadiness` 与 `frame`（本地 token 在页面 meta 中，UI 请求需要 `x-hozo-token`）。
-- 若 `modelReadiness.judge/prepare.key` 为 false：检查 `DEEPSEEK_API_KEY` 是否在启动进程环境/`~/.hozo/.env` 中；预览不使用 Keychain/DPAPI。
+- 若 `modelReadiness.judge/prepare.key` 为 false：检查 `DEEPSEEK_API_KEY` 是否在启动进程环境/`~/.hozo/.env` 中；若使用保存的 key，检查 macOS Keychain 是否可用并允许 `security` 访问该条目。预览不保证 Keychain 已验证可用。
 - 若 `ready` 为 false 且 reason 是 first-run frame：先保存 general Frame。
 - 退出后若 `daemon.json` 仍 `running:true`，说明进程被强制终止；确认没有残留 `node .../attention.cjs start` 进程后再启动。
 

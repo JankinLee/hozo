@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- macOS Keychain backend for model key save/migration (`keychain:` references via `/usr/bin/security`), with injected-runner unit tests and fail-closed handling when Keychain is unavailable or locked. Not yet verified on a physical Mac; Windows keeps DPAPI (`dpapi:`).
+
 ## 1.1.0 — 2027-01-02
 
 ### Changed

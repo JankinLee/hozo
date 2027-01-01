@@ -299,7 +299,10 @@ test('mutations require the ui token', async () => {
 });
 
 
-test('model config can be read and saved per stage', { skip: process.platform !== 'win32' ? 'DPAPI key storage is Windows-only; macOS Keychain not implemented' : false }, async () => {
+const liveSecretUiSkip = process.platform !== 'win32'
+  ? 'Live secret-storage UI tests run on Windows DPAPI; macOS Keychain is covered by injected unit tests and not live-tested in CI'
+  : false;
+test('model config can be read and saved per stage', { skip: liveSecretUiSkip }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hozo-ui-'));
   const cfg = join(dir, 'hozo.config.json');
   writeFileSync(cfg, '{}');
@@ -333,7 +336,7 @@ test('model config can be read and saved per stage', { skip: process.platform !=
 });
 
 
-test('migrate encrypts plaintext keys in config', { skip: process.platform !== 'win32' ? 'DPAPI key storage is Windows-only; macOS Keychain not implemented' : false }, async () => {
+test('migrate encrypts plaintext keys in config', { skip: liveSecretUiSkip }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hozo-ui-'));
   const cfg = join(dir, 'hozo.config.json');
   writeFileSync(cfg, JSON.stringify({ model: { provider: 'deepseek', name: 'deepseek-flash', apiKey: 'sk-plain-1234' }, attention: { judge: { provider: 'deepseek', name: 'deepseek-flash', apiKey: 'sk-judge-5678' } } }));
@@ -355,7 +358,7 @@ test('migrate encrypts plaintext keys in config', { skip: process.platform !== '
     rmSync(dir, { recursive: true, force: true });
   }
 });
-test('model key save/migrate fail closed without secret storage on non-Windows', { skip: process.platform === 'win32' ? 'Windows DPAPI is available; covered by save/migrate tests' : false }, async () => {
+test('model key save/migrate fail closed without secret storage on unsupported platforms', { skip: process.platform === 'win32' || process.platform === 'darwin' ? 'Secret storage is available on Windows DPAPI and macOS Keychain' : false }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hozo-ui-nosecret-'));
   const cfg = join(dir, 'hozo.config.json');
   const initial = { model: { provider: 'deepseek', name: 'deepseek-flash', apiKey: 'sk-plain-mac-1234' } };
@@ -5750,7 +5753,7 @@ test('R16 handled auto-absorbed Claude/DSH Stops expose reply UI; merged transcr
   } finally { await ui.close(); }
 });
 
-test('R17 model API exposes readiness and test usability (mock ok stays 200)', { skip: process.platform !== 'win32' ? 'DPAPI key storage is Windows-only; macOS Keychain not implemented' : false }, async () => {
+test('R17 model API exposes readiness and test usability (mock ok stays 200)', { skip: liveSecretUiSkip }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hozo-r17-api-'));
   const cfg = join(dir, 'hozo.config.json');
   writeFileSync(cfg, JSON.stringify({ model: { provider: 'mock', name: 'mock-model' } }));
@@ -5782,7 +5785,7 @@ test('R17 model API exposes readiness and test usability (mock ok stays 200)', {
   } finally { await ui.close(); if (prevConfig === undefined) delete process.env.HOZO_CONFIG; else process.env.HOZO_CONFIG = prevConfig; }
 });
 
-test('R17 real DOM: readiness strip 0/2 to 2/2, explicit Model CTA focus, inline saved results, completion outlets', { skip: process.platform !== 'win32' ? 'DPAPI key storage is Windows-only; macOS Keychain not implemented' : (domChrome ? false : 'Chrome/Edge not installed') }, async () => {
+test('R17 real DOM: readiness strip 0/2 to 2/2, explicit Model CTA focus, inline saved results, completion outlets', { skip: process.platform !== 'win32' ? 'Live secret-storage UI tests run on Windows DPAPI; macOS Keychain is covered by injected unit tests and not live-tested in CI' : (domChrome ? false : 'Chrome/Edge not installed') }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hozo-ui-r17-flow-'));
   const fp = join(dir, 'frame.md');
   writeFrame(fp, { goal: 'g', doneWhen: 'd', never: [] });

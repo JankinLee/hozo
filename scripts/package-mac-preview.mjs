@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Build the macOS arm64 CLI + local Web developer preview tarball.
- * No Electron GUI, no Keychain/DPAPI, no PowerShell scripts; model key comes from env/.env.
+ * No Electron GUI, no PowerShell scripts; model key comes from env/.env (experimental Keychain backend is not verified on a physical Mac).
  * Intended to run on the macos-15 arm64 CI runner, but the script itself is cross-platform for local checks.
  */
 import { chmodSync, copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -89,4 +89,4 @@ const sumsPath = join(releaseDir, 'SHA256SUMS-macos.txt');
 writeFileSync(sumsPath, hash.digest('hex') + '  ' + name + '.tar.gz\n', 'utf8');
 console.log('mac preview tarball: ' + tarball);
 console.log('mac preview checksums: ' + sumsPath);
-console.log('preview note: developer preview only; CLI + local Web; env-key model auth; no DPAPI/Keychain/Electron GUI; unverified until real macOS CI + Mac acceptance');
+console.log('preview note: developer preview only; CLI + local Web; env-key auth recommended (experimental Keychain, no DPAPI/Electron GUI); unverified until real macOS CI + Mac acceptance');

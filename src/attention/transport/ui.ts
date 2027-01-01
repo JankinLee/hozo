@@ -35,7 +35,7 @@ import { attentionStageStatus, createAttentionModel } from '../../model.js';
 import { ATTN_UNAVAILABLE_REASON, BOOTSTRAP_FRAME_REASON, attentionModelReadiness, attentionReadinessForFrame, attentionReadyForFrame, invalidateModelReadinessCache } from '../application/model-readiness.js';
 import { generateText } from 'ai';
 import { defaultConfigPath } from '../../config/loader.js';
-import { protectSecret } from '../../security/secret.js';
+import { isProtectedSecret, protectSecretForConfig } from '../../security/secret.js';
 import type { Allocation, AutonomyActionGrant, AutonomyGrant, Form, Frame, LedgerEvent } from '../core/types.js';
 import type { DshApprovalBroker } from '../adapters/approval-bridge.js';
 import { AGENTOS_DECISION_CAPABILITY, AGENTOS_DECISION_HANDOFF, AGENTOS_DECISION_UNSUPPORTED_REASON, agentosSourceRef } from '../adapters/agentos-decision.js';
@@ -307,8 +307,8 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServerHand
         const migrate = (holder: any) => {
           if (!holder || typeof holder !== "object") return;
           const key = holder.apiKey;
-          if (typeof key !== "string" || !key || key.startsWith("dpapi:") || key.startsWith("${")) return;
-          holder.apiKey = "dpapi:" + protectSecret(key);
+          if (typeof key !== "string" || !key || isProtectedSecret(key) || key.startsWith("${")) return;
+          holder.apiKey = protectSecretForConfig(key);
           migrated++;
         };
         migrate(raw.model);
@@ -360,7 +360,7 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServerHand
           name,
           baseURL: (body.baseURL ?? '').trim() || undefined,
         };
-        if (body.apiKey) next.apiKey = 'dpapi:' + protectSecret(body.apiKey);
+        if (body.apiKey) next.apiKey = protectSecretForConfig(body.apiKey);
         else if (providerChanged) delete next.apiKey;
         raw.attention[stage] = next;
         writeFileSync(file, JSON.stringify(raw, null, 2) + '\n', 'utf8');
