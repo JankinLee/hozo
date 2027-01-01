@@ -1,6 +1,6 @@
 # Hozo macOS Developer Preview（CLI + 本地 Web）
 
-> 状态：**开发者预览（developer preview）**，尚未在干净真实 Mac 上完成端到端首跑验收，Electron mac GUI、Keychain、签名/公证未完成。不要把它当作稳定 Mac 支持或正式 Release。
+> 状态：**开发者预览（developer preview）**。GitHub-hosted macOS 15 arm64 CI 已通过全量顺序测试、真实 Chrome DOM 测试与 CLI/Web 首跑 smoke；尚未在干净真实 Mac 上完成人工端到端首跑验收，Electron mac GUI、Keychain、签名/公证未完成。不要把它当作稳定 Mac 支持或正式 Release。
 
 ## 适用范围
 
@@ -26,9 +26,9 @@
 
 ## 已知限制（必须先读）
 
-- **未在真实 Mac 验收**：已准备 GitHub Actions `macos-15` arm64 CI job（含 Chrome DOM 测试、全量测试、CLI/Web 首跑 smoke），但当前工作树尚未提交/推送，真实 macOS runner 未运行；不能用本机 Windows 结果替代。
+- **已在 GitHub Actions macOS CI 真实运行**：`verify-macos-arm64`（run [53197866623](https://github.com/JankinLee/hozo/actions/runs/53197866623)，commit `5bd7a94`）在 `macos-15` arm64 runner、Node 22、真实 Chrome 上通过 audit、TypeScript、全量顺序测试（1256 tests / 1238 pass / 0 fail / 18 skipped）与 CLI/HTTP 首跑 smoke（`platform=darwin arch=arm64 modelReadiness=ready graceful=true`）；真实 Chrome DOM 测试未被跳过。**这不等于干净真实 Mac 上的人工端到端首跑验收**；真机人工首跑、Electron mac GUI、Keychain、签名/公证仍待完成。
 - macOS 上普通 PermissionRequest 的 hook、Claude/Codex 真实 host E2E 等仍与本仓库其他平台文档保持一致；未在 Mac 上单独验证的路径不会宣称已通过。
-- `DEEPSEEK_API_KEY` 只应来自环境变量/本地 `.env`；不要写入仓库或共享日志。预览包的 SHA-256 见发布附件 `SHA256SUMS-macos.txt`。
+- `DEEPSEEK_API_KEY` 只应来自环境变量/本地 `.env`；不要写入仓库或共享日志。预览包的 SHA-256 由发布附件 `SHA256SUMS-macos.txt` 提供，并在上传前通过 `shasum -a 256 -c` 校验。
 - 尚未提供 Homebrew Cask、DMG、Electron GUI、Keychain、自动更新或公证；如需要稳定 Mac 版，等待后续 G2 交付记录。
 
 ## 故障与诊断

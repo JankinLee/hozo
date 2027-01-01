@@ -9,6 +9,7 @@ Start with the repository [README](../README.md).
 - [Frame & Diff](FRAME-AND-DIFF.md)
 - [Architecture](ARCHITECTURE.md)
 - [Magpie gateway guide (optional)](MAGPIE-GATEWAY.md)
+- [macOS developer preview](MAC-PREVIEW.md) — CLI + local Web preview (arm64 CI-verified; no Electron GUI)
 - [Dozing-cat Solution/Constraint Library](dozing-cat/README.md)
 - [Quality gates](QUALITY-GATES.md)
 - [Automated-agent entry](../AGENTS.md)

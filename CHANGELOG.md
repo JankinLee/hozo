@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2027-01-02
 
 ### Changed
 - The Other windows view now uses a settings-style `.subtabs` tab bar for its six groups (upcoming / deferred / missed / digest / anomaly / closed): one framed group is visible at a time, tabs carry counts and are keyboard-operable, the Pending / Nothing-to-handle group note stays visible, and the selected group is remembered in localStorage.
@@ -33,6 +33,9 @@
 - Behavior-memory recall builds its BM25 query from structured request fields (summary ×2 plus oracle, root cause, scope, grounds, evidence refs and whitelisted `sourceRef` questions/options; secrets/cwd/unknown keys excluded) instead of summary alone.
 - `pnpm attention memory-calibrate [--json]`: offline memory-recall A/B and calibration over historical arrivals (query variants, weights, boosts, top-k, later outcomes as correlation, real exposure counts, file-memory caps/stale/lint); no model calls, no ledger writes.
 - Observability Memory tab (read-only): memory exposure events, memory tool operations/failures and file-memory cap/stale/lint status from a read-only bounded-prefix frontmatter scan.
+- macOS arm64 developer preview: CLI + local Web preview package ([docs/MAC-PREVIEW.md](docs/MAC-PREVIEW.md)) with env-key auth; GitHub-hosted macOS 15 arm64 CI runs the full sequential suite, real Chrome DOM tests, CLI/HTTP first-run smoke and preview archive/checksum verification. No Electron mac GUI, Keychain, signing or notarization yet.
+- Optional Magpie gateway support: `pnpm smoke:magpie` (read-only by default, `--live` opt-in) and the Magpie Agent plugin (source in `integrations/magpie-hozo-agent`, installable from the standalone public repo `JankinLee/magpie-agent-hozo`; verified on Magpie 0.1.8185 via CLI and Agents UI). npm is not published.
+- Hozo Source Bridge prototype: JSONL Hook Bridge and stdio MCP `hozo_request_attention` (submit-only) in `integrations/hozo-source-bridge`.
 
 ### Fixed
 - Ledger writes for a request or judge commit are appended as one batch; a request with only `request_received` is completed on replay, and concurrent ingests of the same id share one decision.
@@ -45,11 +48,12 @@
 - Source resolution receipts are durable across daemon restarts: DSH approval/question acks settle a ledger `submitted` resolution when the in-memory pending map is gone (same outcome and capability only; replay is idempotent), stale submitted resolutions are swept to `timeout`, and late acks are rejected with timeout persisted.
 - Window-arrival `delivery`/`surfaced` materialization moved out of `GET /api/inbox` into an explicit idempotent `POST /api/window-arrivals` (UI token required); the UI calls it on load, and GET inbox no longer appends ledger events.
 - Source reply contract: handled DSH/Claude Stop rows expose a separately labelled recovery reply that states it only messages the source session without changing the handled record or reopening the request; closed and needs-repair rows no longer render source reply slots.
-## 1.1.0 — 2026-12-18
+
+### Snapshot — 2026-12-18
 
 First public preview snapshot of Hozo.
 
-### Includes
+#### Initial includes
 
 - Local-first Frame → judge/prepare → allocation → surface pipeline with append-only ledger.
 - DSH and Claude Code CLI source integrations, including explicit user-triggered replies with source receipts.
@@ -60,7 +64,7 @@ First public preview snapshot of Hozo.
 - Windows x64 portable and NSIS packaging with keep/delete history choice on uninstall.
 - AgentOS read-only handoff; Codex read-only transcripts; generic JSON/JSONL inputs.
 
-### Known limits at this snapshot
+#### Known limits at this snapshot
 
 - Windows-first early preview, not production-hardened; loopback/local-trust security model.
 - No unified source adapter protocol or plugin marketplace.

@@ -22,6 +22,7 @@ Hozo 位于“请求你注意的人、智能体与工具”和“你有限的注
 - **校准与学习**：pull-now / ignore / defer / edit / undo 操作会反馈到本地记忆；提供按能力划分的暂缓、提案与复核；不会把记忆作为事实偷偷注入提示词。
 - **可观测性与引导**：Today / Outside / Observability / Settings；模型就绪引导（0/2 → 2/2）、Judge/Prepare span、路由原因、成本/延迟/历史。
 - **Windows x64 打包**：便携版与 NSIS 安装包；卸载时默认保留本地历史，并提供显式删除数据的选项。
+- **macOS arm64 开发者预览**：CLI + 本地 Web 包（不含 Electron GUI），模型 key 使用环境变量；已在 GitHub-hosted macOS 15 arm64 CI 上运行全量顺序测试、真实 Chrome DOM 测试与首跑 smoke。见 [docs/MAC-PREVIEW.md](docs/MAC-PREVIEW.md)。干净真实 Mac 上的人工首跑、Electron GUI、Keychain 与签名/公证尚未完成。
 
 “可用功能与限制”见下方 **已知限制**。以下设计文档面向贡献者：
 
@@ -32,6 +33,7 @@ Hozo 位于“请求你注意的人、智能体与工具”和“你有限的注
 - [架构](docs/ARCHITECTURE.md)——代码地图、数据流、来源写回与回执
 - [质量门](docs/QUALITY-GATES.md)——变更验证方式（全新上下文评审、正对照、真实使用视角）
 - [用户指南](docs/USER-GUIDE.md)——安装、模型设置、来源、Frame 与故障排查
+- [macOS 开发者预览](docs/MAC-PREVIEW.md)——CLI + 本地 Web 预览，已在 macOS arm64 CI 测试；不含 Electron GUI
 - [Frame 示例](attention/examples/work.example.md)——注意力模板
 
 ## 快速开始（Windows）
@@ -86,8 +88,8 @@ pnpm package:portable
 
 ## 已知限制 / 真实状态
 
-- **以 Windows x64 为主**；macOS/Linux 的打包与测试流程尚未验证。
-- **单机验证**：打包与干净 profile 检查目前只在一台 Windows 机器上完成；跨机器干净安装与外部用户验收仍未验证。
+- **以 Windows x64 为主**；macOS arm64 的 CLI + 本地 Web 开发者预览已在 GitHub Actions `macos-15` CI 上构建并测试（全量顺序测试、真实 Chrome DOM 测试与首跑 smoke）；Linux 的打包与测试流程尚未验证。
+- **人工验证范围**：Windows 打包与干净 profile 检查目前只在一台 Windows 机器上人工完成；macOS CI 运行在 GitHub-hosted runner 上，但干净真实 Mac 上的人工首跑、跨机器人工安装与外部用户验收仍未验证。
 - **尚未达到生产级加固**：使用 localhost UI/hooks 和本地 bearer token，不支持多用户或网络暴露。不要把 Hozo 的端口暴露到不可信网络。
 - **来源范围**：DSH 和 Claude Code CLI 具备真实回复路径；AgentOS 因没有公开的决策写回 API 而保持只读；Codex 具备 transcript 观察、只附着的共享 app-server 命令/文件变更审批写回、结构化提问回答与 transcript 回合结束卡回复（部分支持；`succeeded` 只表示关联的新回合已结束；独立回执仍未支持；提问答案采用与回复采用都未确认）；飞书接入目前仍是规范化器/测试夹具，尚未接入实时链路。
 - **尚无统一适配器市场**：DSH、Claude 与 Codex 仍使用独立传输。只读能力矩阵 manifest（`src/attention/core/source-capabilities.ts`，通过 `/api/status.sourceCapabilities`、`pnpm attention sources capabilities [--json]` 与 Settings → Sources 发布或展示）声明每个来源的观察/审批/提问/回复/回执支持度、接入条件（包括 DSH 能力级 opt-in、Codex observe 的 transcript 路径存在、Codex approval/question 需要运行中的共享 app-server 控制 socket 与 Hozo 的实时附着、Claude CLI 存在且版本 ≥ 2.1.259）、证据级别与宿主限制。Codex 审批为 `partial`：只附着、多客户端先答者胜、`serverRequest/resolved` 非成功；Codex 提问为 `partial`：静态证据类型 `request-resolved`（无 `item/completed`，resolved 只清 pending、不证明答案被采用）、需声明 `experimentalApi`、Plan 或 Default+feature 模式前提（Hozo 无法确认也绝不修改 Codex 配置/模式）、`isSecret` fail-closed 不认领、单答与 `isOther` 自定义门控、无采用/交付证明。Codex 回复同样为 `partial`，要求来源启用 + 控制 socket + Hozo 实时附着，静态证据类型 `turn-outcome`（与 turn/start 返回的 threadId+turnId 匹配的真实 `turn/completed`：只证明「回合结束」，不证明交付、验证或模型采纳）；限制包括只对 transcript 回合结束卡、只对既有线程（不 `thread/start`）、仅显式用户动作、空闲检查非原子（0.179.0 会把活动回合的 `turn/start` 输入并入当前回合；Hozo 发送前拒绝且不 steer/不排队）、不自动重试（仅发前失败可用同一 replyId+正文显式重试）、正文不可变、任何不确定都记未确认、回合结束不等于交付；回执仍为不支持。矩阵只在 daemon 报告已附着时把审批/提问/回复标为可用；它只用于呈现，统一写回协议/适配器市场仍属于后续工作。
