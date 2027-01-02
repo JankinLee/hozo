@@ -44,6 +44,7 @@ import { repairLegacyOutcomeAllocations } from './application/outcome-repair.js'
 import { confirmLegacyLocalArchive, planLegacyLocalArchive } from './application/archive.js';
 import { DOZING_CAT_LIBRARY, getDozingCatCard, listDozingCatCards, listDozingCatReviewQueue, searchDozingCatCards } from './application/dozing-cat-library.js';
 import { previewDozingCatFeed } from './application/dozing-cat-feed.js';
+import { dozingCatUsageStats } from './application/dozing-cat-usage.js';
 import { appendAllocationWithCalibration } from './application/autonomy-decision.js';
 import { deriveMemories } from './application/autonomy-memory.js';
 import { attachDistinction } from './core/distinction.js';
@@ -1061,6 +1062,21 @@ async function main(): Promise<void> {
       for (const item of items) console.log(item.id + ' | ' + item.state + ' | reviewAt=' + item.reviewAt + (item.daysUntil === null ? ' | daysUntil=invalid' : ' | daysUntil=' + item.daysUntil) + ' | status=' + item.reviewStatus + ' | ' + item.title);
       return;
     }
+    if (sub === 'usage') {
+      const ledger = new Ledger(ledgerPath);
+      const stats = dozingCatUsageStats(ledger.all());
+      if (args.includes('--json')) { console.log(JSON.stringify(stats, null, 2)); return; }
+      const fmt = (counts: Record<string, number>) => Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => key + '=' + value).join(', ') || '-';
+      console.log('Dozing-cat usage（只读：Prepare 引用 → 请求后续结果，不代表因果、模型采纳或价值）');
+      if (stats.references.length === 0) { console.log('no prepared references recorded'); return; }
+      const ids = Object.keys(stats.cards).sort();
+      for (const id of ids) {
+        const s = stats.cards[id];
+        const card = getDozingCatCard(id);
+        console.log(id + (card ? ' | ' + card.kind : ' | unknown-card') + ' | references=' + s.references + ' requests=' + s.requests + ' outcomeRequests=' + s.outcomeRequests + ' lastReferenced=' + (s.lastReferenced ?? '-') + ' | states=' + fmt(s.states) + ' | dispositions=' + fmt(s.dispositions) + ' | acted=' + s.actedRequests + ' ignored=' + s.ignoredRequests + ' archived=' + s.archivedRequests + ' | resolutions=' + fmt(s.resolutions) + ' | receipts=' + fmt(s.receipts));
+      }
+      return;
+    }
     if (sub === 'feed') {
       const file = flag('file') ?? args[2];
       if (!file) throw new Error('dozing-cat feed --file <Inbox/FEED.md> [--json]');
@@ -1096,7 +1112,7 @@ async function main(): Promise<void> {
       else console.log((synced.written ? 'queued' : 'unchanged') + ': ' + synced.path);
       return;
     }
-    throw new Error('dozing-cat commands: list [--kind solution|constraint] | show <id> | search <query> | due [--days N] [--json] | feed --file <FEED.md> [--json] | outbox --from-friction <frictionCardId> [--json] | outbox --list [--json]');
+    throw new Error('dozing-cat commands: list [--kind solution|constraint] | show <id> | search <query> | due [--days N] [--json] | usage [--json] | feed --file <FEED.md> [--json] | outbox --from-friction <frictionCardId> [--json] | outbox --list [--json]');
   }
 
   if (cmd === 'friction') {

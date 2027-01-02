@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Ledger } from '../infrastructure/ledger.js';
@@ -263,6 +263,40 @@ test('CLI e2e: policy outcomes is read-only and reports request follow-up states
   assert.equal(json.policies['P-ATTN-02'].dispositions.accept, 1);
   assert.equal(readFileSync(ledgerPath, 'utf8'), before, 'policy outcomes is read-only');
   assert.match(run('policy', 'outcomes'), /states=.*delivered=1/);
+});
+
+test('CLI e2e: dozing-cat usage is read-only and reports card references with request outcomes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hozo-cli-dozing-usage-'));
+  try {
+    const ledgerPath = join(dir, 'ledger.jsonl');
+    const ledger = new Ledger(ledgerPath);
+    const req: AttentionRequest = { id: 'dcu-req', source: 'test', summary: 'card usage', class: 'decide', priority: 2 };
+    const alloc: Allocation = { requestIds: [req.id], disposition: 'accept', release: 'wait', execution: 'n/a', form: 'now', priority: 2, visibility: 'surfaced', mergedFrom: [], priorRefs: [], reason: 'test', decidedAt: '2027-01-01T00:00:00.000Z' };
+    ledger.append({ kind: 'request_received', at: '2027-01-01T00:00:00.000Z', request: req });
+    ledger.append({ kind: 'allocation', at: '2027-01-01T00:00:01.000Z', allocation: alloc });
+    ledger.append({ kind: 'prepared', at: '2027-01-01T00:00:02.000Z', requestId: req.id, prepared: { requestId: req.id, kind: 'decision_brief', content: 'draft', createdAt: '2027-01-01T00:00:02.000Z', engine: 'llm', references: ['dc-decision-first', 'dc-workflow-sedimentation'] } });
+    ledger.append({ kind: 'acted', at: '2027-01-01T00:00:05.000Z', requestId: req.id, form: 'now' });
+    ledger.append({ kind: 'prepared', at: '2027-01-01T00:00:06.000Z', requestId: 'dcu-unknown-req', prepared: { requestId: 'dcu-unknown-req', kind: 'decision_brief', content: 'draft', createdAt: '2027-01-01T00:00:06.000Z', engine: 'llm', references: ['dc-agent-permission-system'] } });
+    const before = readFileSync(ledgerPath, 'utf8');
+    const env = { ...process.env, HOZO_HOME: join(dir, 'home'), HOZO_ATTENTION_DIR: join(dir, 'attention'), HOZO_LEDGER: ledgerPath };
+    const run = (...args: string[]) => execFileSync(process.execPath, ['--import', 'tsx', 'src/attention/cli.ts', ...args], { cwd: root, env, encoding: 'utf8' });
+    const json = JSON.parse(run('dozing-cat', 'usage', '--json'));
+    assert.equal(json.cards['dc-decision-first'].references, 1);
+    assert.equal(json.cards['dc-decision-first'].requests, 1);
+    assert.equal(json.cards['dc-decision-first'].outcomeRequests, 1);
+    assert.equal(json.cards['dc-decision-first'].states.delivered, 1);
+    assert.equal(json.cards['dc-decision-first'].actedRequests, 1);
+    assert.equal(json.cards['dc-decision-first'].dispositions.accept, 1);
+    assert.equal(json.cards['dc-workflow-sedimentation'].references, 1);
+    assert.equal(json.cards['dc-hook-observability'].references, 0);
+    assert.equal(json.cards['dc-agent-permission-system'].states.unknown, 1);
+    assert.equal(json.references.length, 3);
+    assert.equal(json.references.find((row: any) => row.requestId === 'dcu-req' && row.cardId === 'dc-decision-first').acted, true);
+    assert.match(run('dozing-cat', 'usage'), /dc-decision-first \| constraint \| references=1 .*delivered=1.*acted=1/);
+    assert.equal(readFileSync(ledgerPath, 'utf8'), before, 'dozing-cat usage is read-only');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('CLI e2e: friction scan reports read-only candidates and does not modify the ledger', () => {

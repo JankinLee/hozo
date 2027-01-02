@@ -5,7 +5,8 @@ Hozo 侧对 Dozing-cat 存量方案/约束的只读派生：把 7 个既有 wiki
 ## 当前状态
 
 - **已有**：7 张卡（5 solution / 2 constraint）、字段校验、离线检索函数、只读 CLI；Dozing-cat 不在线也可用；model Prepare 会按请求最多选取 1 张相关卡作为只读引用加入 ContextPack 的 `cards` 区（800 字预算；Judge 不读取；`PreparedAction.references` 记录所给卡 id；有单测）；Friction Card 可生成 Hozo 本地的脱敏待审反馈 outbox（pending，不写 Dozing-cat）；已有 1 条 outbox 记录标记为 accepted（reviewedBy: `A_attn (owner directive)`），来源页 `wiki/patterns/automation-pipeline.md` 与 Hozo 派生卡 `dc-automation-pipeline` 曾在 accepted 后人工更新（历史；当前来源页已变更，见下）；Hozo 当前没有自动接受或自动写回路径。卡片复审提供只读队列函数与 `pnpm attention dozing-cat due [--days N] [--json]`（当前 7 卡 `reviewAt` 均为 2027-01-13；只列 due/upcoming/invalid，不自动修改卡片）。
-- **尚未**：更多真实请求/自动化候选中的使用与验证记录（用户 live Hozo 已重启运行新 bundle；`attention.judge/prepare` 已切真实 deepseek-flash，readiness=true、真实 judge 调用 origin=llm；截至 2027-01-01 对 live ledger 的只读扫描发现 8 条 engine=llm prepared 带 references，其中 2 条请求已归档、0 条 acted；这些是卡引用与后续归档/生命周期记录，不等于采纳或价值）；Dozing-cat 待审 Feed/Inbox 的非 Agent 申请示例；更多经验回流与方案复审（已有一条 accepted 并更新 `wiki/patterns/automation-pipeline.md` 与派生卡）；卡片到期复审的后台自动提醒/消费者（当前只有手动只读 `dozing-cat due` 清单）。这些属于 g1/g2/g3 的后续验收，不因索引与 Prepare 接入存在而宣称完成。
+- **卡级使用统计（只读）**：`pnpm attention dozing-cat usage [--json]` 从 ledger 的 `prepared.references` 连接到请求后续结果，按卡汇总 `references`（提供过的 prepared 事件数）、`requests`（不同请求 id）、`outcomeRequests`（合并请求归到一个 allocation anchor，避免重复计结果），以及终态、归档覆盖、acted、最新 disposition、resolution 与 receipt。结果同时给出逐卡的 0 起始桶与逐 (卡, 请求) 行；未出现的已知卡仍显示 0，未知卡 id 标为 `cardKnown=false`。**引用只表示该只读卡被提供给 Prepare，不证明模型采纳、卡片生效或产生因果/价值**；不写 ledger、Frame、memory、Dozing-cat。2027-01-02 对 live ledger 的只读聚合（显式 `HOZO_LEDGER`，数据目录隔离）：11 条引用行——`dc-decision-first` 10、`dc-hook-observability` 1；2 条归档、0 条 acted；ledger SHA-256 前后一致。此前 2027-01-01 的 8 条记录保留为历史观察，不再作为当前计数。
+- **尚未**：更多真实请求/自动化候选中的使用与验证记录（live Hozo 正在运行，模型已切真实 deepseek-flash，readiness=true、真实 judge 调用 origin=llm；卡级引用/归档/生命周期统计不等于采纳或价值）；Dozing-cat 待审 Feed/Inbox 的非 Agent 申请示例；更多经验回流与方案复审；卡片到期复审的后台自动提醒/消费者（当前只有手动只读 `dozing-cat due` 清单）。这些属于 g1/g2/g3 的后续验收，不因索引与 Prepare 接入存在而宣称完成。
 - **Feed/Inbox 预览（只读文件源）**：`pnpm attention dozing-cat feed --file <Inbox/FEED.md> [--json]` 解析 FEED 表，只把 `pending` 行转成非 Agent AttentionRequest 候选并报告来源适配缺口。真实 `Inbox/FEED.md`（2026-12-30）为 8 行、0 pending；没有实时入口、没有自动 ingest、没有决定回传 Dozing-cat，未声明 g1④ 完成。
 - **反馈待审 outbox（Hozo 本地）**：`pnpm attention dozing-cat outbox --from-friction <frictionCardId> [--json]` 从 Friction Card 生成脱敏 pending 候选到 `<attention>/workspace/outbox/dozing-cat/`，`outbox --list [--json]` 查看。条目只含聚合频率/时间、定性字段和关联卡 id，不含原始 evidence/request id/summary/cwd；不写 Dozing-cat、不自动接受，人工审核状态不会被同步覆盖。已有 1 条记录（`dozing-cat-outbox:friction:fallback:attn_unready`）状态为 accepted，review 记录为 reviewedBy `A_attn (owner directive)`；来源页与派生卡随后人工更新（历史；当前来源页已变更，见下）。Hozo 不自动接受，也不自动写 Dozing-cat。outbox schema 校验人工审核一致性：status 与 review.status 必须同为 pending/accepted/rejected；pending 的 reviewer/at/decision 必须为空，accepted/rejected 必须有非空 reviewedBy、有效 reviewedAt 与匹配的 decision；不一致文件加载时 fail-closed，不被自动覆盖。
 - 提取日期：2026-12-30；索引内记录每页的 path、maturity、sourceCreated/sourceUpdated、sourceStatus 与抽取时的 sha256。
@@ -45,9 +46,10 @@ pnpm attention dozing-cat list --kind constraint
 pnpm attention dozing-cat search 摩擦
 pnpm attention dozing-cat show dc-friction-as-signal
 pnpm attention dozing-cat due [--days N] [--json]
+pnpm attention dozing-cat usage [--json]
 ```
 
-输出仅来自本地索引；不读写 Dozing-cat 仓库、不写 wiki、不写 ledger 或 Frame。`show` 打印来源、成熟度/状态、四部件、约束、失败模式、降级/告警/幂等、证据 caveats、Hozo 用途/边界与复审日期。
+输出仅来自本地索引与（`usage` 时的）本地 ledger；不读写 Dozing-cat 仓库、不写 wiki、不写 ledger、Frame 或 memory。`show` 打印来源、成熟度/状态、四部件、约束、失败模式、降级/告警/幂等、证据 caveats、Hozo 用途/边界与复审日期。`usage` 是只读关联证据（引用 → 后续状态），不是因果、模型采纳或价值证明。
 
 ## 边界
 
