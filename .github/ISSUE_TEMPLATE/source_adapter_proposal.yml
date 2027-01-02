@@ -1,0 +1,112 @@
+name: Source adapter or integration proposal
+description: Propose a new attention source, companion bridge, or source capability extension.
+title: "[Source proposal]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Chinese submissions are welcome. Hozo manages human attention; source authorization, execution, and receipts stay with the source.
+
+        External adapters may live in a companion bridge or repository (see `integrations/hozo-source-bridge/`). Read `docs/ALIGNMENT.md`, `docs/ARCHITECTURE.md`, and `CONTRIBUTING.md` before proposing a core adapter.
+
+        Do not include API keys, tokens, personal paths, private ledgers, or session transcripts.
+
+  - type: input
+    id: source
+    attributes:
+      label: Source name and version
+      description: The external application, protocol, or attention stream you want to integrate.
+      placeholder: "Example: SourceName 1.2.3"
+    validations:
+      required: true
+
+  - type: textarea
+    id: host
+    attributes:
+      label: Host interface and current behavior
+      description: What public hooks, MCP tools, HTTP APIs, files, or transcripts exist today? Does the host keep its native UI for blocking decisions?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: capabilities
+    attributes:
+      label: Intended capabilities
+      description: Select only capabilities you can actually support or verify.
+      multiple: true
+      options:
+        - observe
+        - approval
+        - question
+        - reply
+        - receipt
+        - other
+    validations:
+      required: true
+
+  - type: textarea
+    id: authority
+    attributes:
+      label: User authority and writeback boundaries
+      description: How does the user authorize each action? What may Hozo never do automatically? How are blocked, failed, timed-out, and unconfirmed states represented?
+    validations:
+      required: true
+
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Data read, retained, and excluded
+      description: What request fields enter Hozo, which are redacted or never copied (secrets, raw tool arguments, cwd), and what is written back to the source?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: placement
+    attributes:
+      label: Proposed placement
+      options:
+        - Companion bridge or standalone MCP/SDK integration (outside Hozo core)
+        - New Hozo source adapter
+        - Extension of an existing source adapter
+        - Docs, tests, or fixtures only
+        - Not sure yet
+    validations:
+      required: true
+
+  - type: textarea
+    id: tests
+    attributes:
+      label: Test, fixture, and receipt plan
+      description: How will you test with synthetic data? Include the host version, failure/unconfirmed cases, and how a real source receipt can be verified (or why none exists).
+    validations:
+      required: true
+
+  - type: textarea
+    id: contribution
+    attributes:
+      label: What you can contribute
+      description: Implementation, tests, docs, review, or a reproducible host sample. Say if you need help or only want to report demand.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing bridges, host-native features, or simpler read-only approaches you evaluated.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Boundary checks
+      options:
+        - label: The proposal keeps source authorization and execution with the source and does not add silent automatic source actions.
+          required: true
+        - label: It states how success, failure, timeout, and unconfirmed states are distinguished without inventing a source receipt.
+          required: true
+        - label: I removed secrets, personal paths, private ledgers, and session transcripts.
+          required: true

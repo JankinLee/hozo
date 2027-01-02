@@ -57,4 +57,5 @@
 
 ## 反馈
 
-- 预览阶段请通过公开 issue 报告：macOS 版本、arm64、Node 版本、执行步骤、期望/实际结果、是否 Chrome DOM 测试或 CLI smoke 失败（不要附真实 key 或私人 ledger 内容）。
+- 预览阶段请通过 [macOS 首跑反馈表单](https://github.com/JankinLee/hozo/issues/new?template=macos_first_run.yml) 记录一次真实尝试：macOS 版本/Apple Silicon、Node 版本、运行的是 v1.1.0 CLI/Web 预览还是 main 的 Electron alpha、模型 key 来源（env/.env/实验性 Keychain）、完成的步骤、期望/实际结果，以及是否看到来源回执或明确未确认。表单是自愿公开反馈（无遥测），不是测试/CI 的替代；请移除真实 key、token、个人路径、私人 ledger/截图与会话原文。
+- 若想贡献新的来源或 companion bridge，请使用 [来源适配器/集成提案表单](https://github.com/JankinLee/hozo/issues/new?template=source_adapter_proposal.yml)，说明宿主接口、能力、授权边界、数据范围与回执/失败语义。

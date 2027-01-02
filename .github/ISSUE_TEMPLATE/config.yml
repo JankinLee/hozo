@@ -1,1 +1,11 @@
 blank_issues_enabled: false
+contact_links:
+  - name: macOS first-run and Electron alpha notes
+    url: https://github.com/JankinLee/hozo/blob/main/docs/MAC-PREVIEW.md
+    about: Read the preview limits and setup steps before filing macOS first-run feedback.
+  - name: Contribution guide
+    url: https://github.com/JankinLee/hozo/blob/main/CONTRIBUTING.md
+    about: Setup, test commands, scope rules, and good first areas.
+  - name: Security policy
+    url: https://github.com/JankinLee/hozo/security/policy
+    about: Report vulnerabilities privately; do not open a public issue.

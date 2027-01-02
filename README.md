@@ -105,6 +105,7 @@ The deterministic rules only cover mechanics, idempotency, budgets and safety ga
 ## Contributing and security
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — setup, test commands, scope rules, good first areas.
+- [Issue forms](https://github.com/JankinLee/hozo/issues/new/choose) — bug reports, feature requests, macOS first-run feedback, and source adapter proposals. English and Chinese welcome; never include secrets, personal paths, or private ledger content.
 - [SECURITY.md](SECURITY.md) — local security model and private vulnerability reporting.
 - [CHANGELOG.md](CHANGELOG.md) — public preview changes.
 - License: [Apache-2.0](LICENSE) · copyright 2026 Hozo contributors · see [NOTICE](NOTICE).

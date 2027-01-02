@@ -105,6 +105,7 @@ pnpm package:portable
 ## 贡献与安全
 
 - [CONTRIBUTING.md](CONTRIBUTING.md)——环境配置、测试命令、范围规则与适合上手的领域。
+- [Issue 表单](https://github.com/JankinLee/hozo/issues/new/choose)——问题报告、功能请求、macOS 首跑反馈与来源适配器提案，中英文均可；切勿包含密钥、个人路径或私人账本内容。
 - [SECURITY.md](SECURITY.md)——本地安全模型与私密漏洞报告方式。
 - [CHANGELOG.md](CHANGELOG.md)——公开预览版变更。
 - 许可证：[Apache-2.0](LICENSE) · 版权归 2026 Hozo contributors 所有 · 详见 [NOTICE](NOTICE)。

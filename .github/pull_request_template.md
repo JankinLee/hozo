@@ -15,7 +15,7 @@
 - [ ] `pnpm exec tsc --noEmit -p tsconfig.json`
 - [ ] Sequential full test suite from `CONTRIBUTING.md`
 - [ ] UI changes: relevant real-browser checks, plus Simplified Chinese and English impact
-- [ ] Packaging changes: applicable portable/NSIS smoke check
+- [ ] Packaging changes: applicable Windows portable/NSIS and/or macOS CLI/Web preview or Electron alpha checks; CI smoke is not a substitute for real-Mac manual acceptance
 
 ## Review checklist
 

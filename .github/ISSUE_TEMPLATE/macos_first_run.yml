@@ -1,0 +1,120 @@
+name: macOS first-run feedback
+description: Record a clean macOS arm64 first-run attempt for the CLI/Web preview or the unreleased Electron alpha.
+title: "[macOS first-run]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Chinese submissions are welcome. This is voluntary public feedback; Hozo has no telemetry.
+
+        Before filing, read `docs/MAC-PREVIEW.md`. v1.1.0 ships the CLI + local Web preview only; the Electron alpha is unreleased and currently ad-hoc signed. A GitHub-hosted CI smoke is not a substitute for your manual first-run report.
+
+        Do not include API keys, tokens, personal paths, private ledgers, unredacted screenshots, or session transcripts. Use synthetic data and redact logs.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: v1.1.0 CLI/Web preview, or the main commit SHA used for the unreleased Electron alpha.
+      placeholder: "1.1.0 (release tarball) / commit SHA"
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS and hardware
+      description: macOS version and Apple Silicon model or VM runner.
+      placeholder: "macOS 15.3, Apple M2"
+    validations:
+      required: true
+
+  - type: input
+    id: node
+    attributes:
+      label: Node.js and pnpm versions
+      description: Required for the CLI/Web preview and source builds; optional for the packaged Electron alpha.
+      placeholder: "Node.js 22.x; pnpm 12.x"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: journey
+    attributes:
+      label: What did you run?
+      options:
+        - v1.1.0 CLI + local Web preview (release tarball)
+        - Electron alpha built from main (unreleased; ad-hoc signed)
+        - CLI/Web running from source (pnpm start)
+        - Other / not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: model_auth
+    attributes:
+      label: How did you provide the model key?
+      options:
+        - Environment variable (DEEPSEEK_API_KEY)
+        - User ~/.hozo/.env
+        - Saved in Settings (macOS Keychain backend; experimental)
+        - Not configured / not applicable
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Outcome
+      options:
+        - Completed all documented first-run steps
+        - Partly completed; blocked at a step
+        - Failed before reaching the UI
+        - UI loaded but no source decision/receipt yet
+        - Electron alpha packaging or smoke only
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: completed_steps
+    attributes:
+      label: Steps that worked
+      description: Tick every step that succeeded in your run; leave the others unchecked.
+      options:
+        - label: Model readiness became ready for Judge + Prepare
+        - label: Saved the general Frame
+        - label: Connected a source (Claude Code, Codex, DSH, or another supported source)
+        - label: Received a real attention request
+        - label: Made a real approval or question decision
+        - label: Saw a source receipt or an explicit unconfirmed state
+        - label: Exited cleanly with no leftover daemon
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and expected vs actual result
+      description: List commands and UI actions in order; describe where the run stopped and what you expected.
+      placeholder: "1. Extracted the release tarball...\n2. Ran bin/hozo start --no-open..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence
+      description: Redacted terminal output, readiness booleans, error text, or receipt fields. Never paste API keys, tokens, raw ledgers, or private session content.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy and consent
+      options:
+        - label: I removed API keys, tokens, personal paths, private ledgers/screenshots, and session transcripts.
+          required: true
+        - label: I understand this is voluntary public feedback and Hozo has no telemetry.
+          required: true
