@@ -328,6 +328,7 @@ pnpm attention trace --id <request-id>
 pnpm attention domain list
 pnpm attention dozing-cat list
 pnpm attention dozing-cat search 摩擦
+pnpm attention dozing-cat due [--days N]
 pnpm attention dozing-cat usage [--json]
 pnpm attention dozing-cat feed --file <path/to/Inbox/FEED.md>
 pnpm attention dozing-cat outbox --from-friction <frictionCardId>

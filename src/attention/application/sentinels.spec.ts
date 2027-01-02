@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dueSentinels } from './sentinels.js';
+import { listDozingCatReviewQueue } from './dozing-cat-library.js';
 import type { LedgerEvent } from '../core/types.js';
 
 const now = new Date('2026-12-18T16:30:00+08:00');
@@ -100,4 +101,38 @@ test('asset review fires on Friday and then waits a week', () => {
 test('asset review does not fire midweek', () => {
   const monday = new Date('2026-12-14T16:30:00+08:00');
   assert.equal(dueSentinels([], monday).some(r => r.id.startsWith('sentinel:asset-review:')), false);
+});
+
+test('Dozing-cat review reminder fires only when cards are due and waits a week after received or audited reminders', () => {
+  const beforeDue = new Date('2027-01-12T09:00:00+08:00');
+  assert.equal(dueSentinels([], beforeDue).some(r => r.id.startsWith('sentinel:dozing-cat-review:')), false, 'upcoming reviews are not due yet');
+
+  const dueNow = new Date('2027-01-13T09:00:00+08:00');
+  const dueCards = listDozingCatReviewQueue(dueNow, 0).filter(item => item.state === 'due');
+  assert.ok(dueCards.length > 0, 'the bundled cards have a review date on 2027-01-13');
+  const earliest = dueCards.map(item => item.reviewAt).sort()[0];
+  const first = dueSentinels([], dueNow).find(r => r.id.startsWith('sentinel:dozing-cat-review:'));
+  assert.ok(first, 'due cards generate one review reminder candidate');
+  assert.equal(first?.id, 'sentinel:dozing-cat-review:2027-01-13');
+  assert.equal(first?.source, 'sentinel');
+  assert.equal(first?.class, 'decide');
+  assert.equal(first?.priority, 1);
+  assert.equal(first?.kind, 'decision');
+  assert.equal(first?.bucket, 'investment');
+  assert.equal(first?.receivedAt, dueNow.toISOString());
+  assert.match(String(first?.summary), new RegExp('Dozing-cat 复审：' + dueCards.length + ' 张卡已到期'));
+  assert.match(String(first?.summary), new RegExp('最早 ' + earliest));
+  assert.match(String(first?.summary), /需人工复核，不自动改卡/);
+
+  const received: LedgerEvent[] = [
+    { kind: 'request_received', at: '2027-01-13T02:00:00.000Z', request: { id: 'sentinel:dozing-cat-review:2027-01-13', source: 'sentinel', summary: 'x', class: 'decide', priority: 1, receivedAt: '2027-01-13T01:00:00.000Z' } },
+  ];
+  assert.equal(dueSentinels(received, new Date('2027-01-15T09:00:00+08:00')).some(r => r.id.startsWith('sentinel:dozing-cat-review:')), false, 'received reminder throttles the next 7 days');
+  assert.ok(dueSentinels(received, new Date('2027-01-21T09:00:00+08:00')).some(r => r.id.startsWith('sentinel:dozing-cat-review:')), 'still-due cards remind again after the weekly throttle');
+
+  const judgeAudit: LedgerEvent[] = [
+    { kind: 'judge', at: '2027-01-13T02:00:00.000Z', requestId: 'sentinel:dozing-cat-review:2027-01-13', judged: {} as any },
+  ];
+  assert.equal(dueSentinels(judgeAudit, new Date('2027-01-15T09:00:00+08:00')).some(r => r.id.startsWith('sentinel:dozing-cat-review:')), false, 'notManaged Judge audit throttles the same sentinel');
+  assert.ok(dueSentinels(judgeAudit, new Date('2027-01-21T09:00:00+08:00')).some(r => r.id.startsWith('sentinel:dozing-cat-review:')), 'audit throttle expires after a week');
 });

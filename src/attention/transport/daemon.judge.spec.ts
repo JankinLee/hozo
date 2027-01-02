@@ -2,7 +2,7 @@ import { useReadyTestModel } from '../test-ready-model.js';
 useReadyTestModel();
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Ledger } from '../infrastructure/ledger.js';
@@ -1022,6 +1022,43 @@ test('notManaged sentinel judgment is audited and throttles the same sentinel wi
     assert.equal(dueSentinels(events, new Date()).some(r => r.id.startsWith('sentinel:debt:')), false, 'judge audit throttles the next sentinel within 24h');
   } finally {
     await daemon.close();
+  }
+});
+
+test('daemon consumes the due Dozing-cat review reminder as an attention request', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hozo-daemon-dozing-review-'));
+  const framePath = join(dir, 'frame.md');
+  const ledgerPath = join(dir, 'ledger.jsonl');
+  const sourcesPath = join(dir, 'sources.yaml');
+  writeFileSync(framePath, frame);
+  writeFileSync(sourcesPath, 'version: 1\nsources: {}\n');
+  const dueNow = new Date('2027-01-13T09:00:00+08:00').getTime();
+  const judgeCalls: string[] = [];
+  let daemon: Awaited<ReturnType<typeof startAttentionDaemon>> | undefined;
+  try {
+    daemon = await startAttentionDaemon({
+      token: 't', port: 0, framePath, ledgerPath, sourcesPath,
+      heartbeatPath: join(dir, 'daemon.json'), spoolPath: join(dir, 'retry.jsonl'),
+      nowMs: () => dueNow,
+      config: { intervalSeconds: 3600, excludeCwd: [], excludeSessionIds: [], prepareLlm: false, judgeLlm: true },
+      judgeFn: async (request) => { judgeCalls.push(request.id); return { ...fake, class: 'decide', form: 'defer' }; },
+    });
+    let events: ReturnType<Ledger['all']> = [];
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline) {
+      events = new Ledger(ledgerPath).all();
+      if (events.some(e => e.kind === 'request_received' && e.request.id.startsWith('sentinel:dozing-cat-review:'))) break;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    const received = events.find((e): e is Extract<typeof e, { kind: 'request_received' }> => e.kind === 'request_received' && e.request.id.startsWith('sentinel:dozing-cat-review:'));
+    assert.ok(received, 'the daemon surfaces the due review reminder through normal ingestion');
+    assert.equal(received?.request.id, 'sentinel:dozing-cat-review:2027-01-13');
+    assert.match(received?.request.summary ?? '', /Dozing-cat 复审：\d+ 张卡已到期/);
+    assert.ok(judgeCalls.some(id => id.startsWith('sentinel:dozing-cat-review:')), 'the reminder is judged rather than force-surfaced');
+    assert.equal(dueSentinels(events, new Date(dueNow)).some(r => r.id.startsWith('sentinel:dozing-cat-review:')), false, 'the ingested reminder throttles repeats for a week');
+  } finally {
+    if (daemon) await daemon.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

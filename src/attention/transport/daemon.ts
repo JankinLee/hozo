@@ -242,7 +242,7 @@ export interface AttentionDaemonOptions {
   tickIntervalMs?: number;
   /** Test seam: awaited once at the start of each tick (before source/attachment sync); does not run after close. */
   tickGate?: () => void | Promise<void>;
-  /** Test seam: override the clock used for resolution/Claude-question evidence sweeps; defaults to Date.now. */
+  /** Test seam: override the clock used for resolution/Claude-question sweeps and due-sentinel checks; defaults to Date.now. */
   nowMs?: () => number;
   /** Test seam: override the in-memory Claude question answer evidence TTL; defaults to 5 minutes. */
   claudeQuestionAnswerTtlMs?: number;
@@ -1818,7 +1818,7 @@ export async function startAttentionDaemon(opts: AttentionDaemonOptions): Promis
         } catch (error) {
           console.error('[attentiond] held evaluation failed: ' + (error instanceof Error ? error.message : String(error)));
         }
-        for (const request of dueSentinels(ledger.all(), new Date())) {
+        for (const request of dueSentinels(ledger.all(), new Date(clockNow()))) {
           try {
             await commitJudgedFirst(request);
           } catch (error) {

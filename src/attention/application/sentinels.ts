@@ -5,8 +5,10 @@ import { isLocalYmd } from '../core/surface-state.js';
 import { heldState } from './held.js';
 import { isDeliverableAccept } from '../core/allocation-semantics.js';
 import { activeLedgerEvents } from '../core/archive.js';
+import { listDozingCatReviewQueue } from './dozing-cat-library.js';
 
 const DAY = 86_400_000;
+const DOZING_CAT_REVIEW_SENTINEL = 'dozing-cat-review';
 
 function ymd(now: Date): string {
   return now.toISOString().slice(0, 10);
@@ -129,6 +131,25 @@ export function dueSentinels(events: LedgerEvent[], now = new Date()): Attention
       id: 'sentinel:asset-review:' + ymd(now),
       source: 'sentinel',
       summary: '周复盘：资产审计（新增 / 升迁 / 废弃）',
+      class: 'decide',
+      priority: 1,
+      kind: 'decision',
+      bucket: 'investment',
+      receivedAt: now.toISOString(),
+    });
+  }
+
+  // Dozing-cat cards are generic references, not source requests. When a review date is reached,
+  // place one reminder candidate into the normal A_attn flow; never mutate cards or Dozing-cat here.
+  // The seven-day throttle matches the maintenance cadence and applies to both received and
+  // Judge-notManaged audit events through lastSentinelAt.
+  const dueDozingCatCards = listDozingCatReviewQueue(now, 0).filter(item => item.state === 'due');
+  if (dueDozingCatCards.length > 0 && nowMs - lastSentinelAt(events, DOZING_CAT_REVIEW_SENTINEL) > 7 * DAY) {
+    const earliestReview = dueDozingCatCards.map(item => item.reviewAt).sort()[0];
+    out.push({
+      id: 'sentinel:' + DOZING_CAT_REVIEW_SENTINEL + ':' + ymd(now),
+      source: 'sentinel',
+      summary: 'Dozing-cat 复审：' + dueDozingCatCards.length + ' 张卡已到期（最早 ' + earliestReview + '；需人工复核，不自动改卡）',
       class: 'decide',
       priority: 1,
       kind: 'decision',
