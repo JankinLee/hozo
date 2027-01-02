@@ -691,6 +691,7 @@ async function main(): Promise<void> {
       console.log('path: ' + path);
       console.log('adapter: ' + format);
       console.log('key: ' + key);
+      if (flag('reply')) console.log('reply: ' + flag('reply'));
       if (!args.includes('--yes')) {
         console.log('not added; rerun with --yes to grant read-only consent');
         return;
@@ -702,6 +703,7 @@ async function main(): Promise<void> {
         key,
         fields: { summary: flag('summary'), status: flag('status'), kind: flag('kind') },
         backfill: args.includes('--backfill'),
+        ...(flag('reply') ? { reply: { path: flag('reply')! } } : {}),
       });
       console.log('added');
       return;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { readJsonArray, readJsonlSourceFile, type GenericConfig, type GenericCursor } from './generic.js';
@@ -127,4 +127,42 @@ test('jsonl malformed lines block and a half-written tail waits for completion',
   const second = readJsonlSourceFile('demo', file, lcfg, first.cursor, { backfill: true });
   assert.equal(second.requests.length, 1);
   assert.equal(second.requests[0].id, 'demo:d2:interrupted');
+});
+
+test('generic source: structured options are validated, bounded and keep the source read-only', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hozo-gen-options-'));
+  const file = join(dir, 'items.jsonl');
+  const item = {
+    attentionId: 'choice-1',
+    status: 'pending',
+    summary: 'Pick one',
+    options: [
+      { id: 'a', label: '方案 A', description: 'first' },
+      { id: 'b', label: '方案 B' },
+      { id: 'bad id', label: 'dropped' },
+      { id: 'a', label: 'duplicate' },
+    ],
+  };
+  writeFileSync(file, JSON.stringify(item) + '\n');
+  const lcfg: GenericConfig = { adapter: 'jsonl', key: 'attentionId', fields: { summary: 'summary', status: 'status' } };
+  const first = readJsonlSourceFile('agent-decisions', file, lcfg, empty, { backfill: true });
+  assert.equal(first.requests.length, 1);
+  assert.deepEqual(first.requests[0].options, [
+    { id: 'a', label: '方案 A', description: 'first' },
+    { id: 'b', label: '方案 B' },
+  ]);
+  assert.equal(first.requests[0].noMerge, true, 'explicit choices must not be merged into another request');
+  assert.deepEqual(first.requests[0].sourceRef, { dispatchId: 'choice-1', status: 'pending' }, 'unknown fields do not leak into sourceRef');
+  assert.equal(readFileSync(file, 'utf8'), JSON.stringify(item) + '\n', 'reading never rewrites the source file');
+});
+
+test('generic source: options can be mapped from a configured field and absent options stay inert', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hozo-gen-options-map-'));
+  const file = join(dir, 'items.json');
+  writeFileSync(file, JSON.stringify([{ id: 'x', title: 'Notify', choices: [{ id: 'ok', label: 'OK' }] }]));
+  const mapped = readJsonArray('notes', file, { adapter: 'json_array', key: 'id', fields: { summary: 'title', options: 'choices' } }, empty, { backfill: true });
+  assert.deepEqual(mapped.requests[0].options, [{ id: 'ok', label: 'OK' }]);
+  const plain = readJsonArray('notes', writeArray(base), { adapter: 'json_array', key: 'dispatchId', fields: { summary: 'objective', status: 'status' } }, empty, { backfill: true });
+  assert.equal(plain.requests[0].options, undefined);
+  assert.equal(plain.requests[0].noMerge, undefined);
 });

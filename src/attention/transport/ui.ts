@@ -55,6 +55,8 @@ import type { CodexReplyRunner } from '../adapters/replies/codex-reply-runner.js
 import type { SourceCapabilityDiscoveryOptions } from '../application/source-capabilities.js';
 import type { CodexIntegrationStatus } from '../adapters/integrations/codex-app-server-attach.js';
 import { agentosChannelStatus, autoHandledItems, debtItems, inboxItems, invalidateModelStatusCache, listedItems, pendingUnavailableViewMap, pendingViewMap, publicStage, readAccentColor, readHeartbeat, readUrgentPrefs, statusPayload, surfacePayload, withPendingInSurface, withPendingUnavailable, writeUiPrefs } from './ui-read-model.js';
+import { attachBridgeChoiceToDueItems, withBridgeChoiceViews } from './ui-read-model.js';
+import { isBridgeChoiceSource, resolveBridgeChoice } from '../application/bridge-choice.js';
 
 export { autoHandledItems, debtItems, inboxItems, listedItems, readUrgentPrefs, statusPayload, surfacePayload };
 export type { AccentColor, UrgentPrefs } from './ui-read-model.js';
@@ -673,6 +675,8 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServerHand
         });
         const surfaceWithPending = withPendingInSurface(surface, opts.dshApprovalBroker, ledger, frame ?? undefined, new Date());
         withPendingUnavailable(surfaceWithPending, ledger, opts.dshApprovalBroker, channel);
+        withBridgeChoiceViews(surfaceWithPending, ledger, opts.sourcesPath);
+        const attachDueChoices = (arr: any[]) => attachBridgeChoiceToDueItems(withPending(arr), ledger, opts.sourcesPath);
         // Legacy arrays remain for clients of the pre-N6 API, but now follow the positive classifier:
         // items=due (focus/glance), deep/glance=current-window split, scheduled=not due (upcoming|missed),
         // listed=digest, autoHandled=handled. New clients should use surface.groups/counts.
@@ -680,7 +684,7 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServerHand
         legacyMetrics.pending =
           surfaceWithPending.counts.focus + surfaceWithPending.counts.glance +
           surfaceWithPending.counts.upcoming + surfaceWithPending.counts.missed;
-        json(res, 200, { items: withPending(items), deep: withPending(deep), glance: withPending(glance), scheduled: withPending(scheduled), listed, autoHandled, surface: surfaceWithPending, counts: surfaceWithPending.counts, metrics: legacyMetrics, channels: { agentos: channel } });
+        json(res, 200, { items: attachDueChoices(items), deep: attachDueChoices(deep), glance: attachDueChoices(glance), scheduled: withPending(scheduled), listed, autoHandled, surface: surfaceWithPending, counts: surfaceWithPending.counts, metrics: legacyMetrics, channels: { agentos: channel } });
         return;
       }
       if (req.method === 'GET' && url.pathname === '/api/digest') {
@@ -755,7 +759,7 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServerHand
       }
       if (req.method === 'POST' && url.pathname === '/api/resolution') {
         if (!requireAuth(req, res)) return;
-        const body = JSON.parse(await readBody(req)) as { requestId?: string; verb?: string; answers?: unknown };
+        const body = JSON.parse(await readBody(req)) as { requestId?: string; verb?: string; answers?: unknown; override?: boolean };
         if (!body.requestId || typeof body.requestId !== 'string') { json(res, 400, { error: 'requestId required' }); return; }
         if (rejectIfArchived(ledger.all(), res, body.requestId)) return;
         if (body.answers !== undefined) {
@@ -791,6 +795,31 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServerHand
             error: AGENTOS_DECISION_UNSUPPORTED_REASON + '。' + AGENTOS_DECISION_HANDOFF + '。',
             reason: AGENTOS_DECISION_UNSUPPORTED_REASON, handoff: AGENTOS_DECISION_HANDOFF,
           });
+          return;
+        }
+        const bridgeRequest = [...events].reverse().find((e): e is Extract<LedgerEvent, { kind: 'request_received' }> => e.kind === 'request_received' && e.request.id === body.requestId)?.request;
+        if (bridgeRequest && isBridgeChoiceSource(bridgeRequest, opts.sourcesPath)) {
+          let bridgeFrame: Frame;
+          try { bridgeFrame = loadUiFrame(); } catch {
+            json(res, 409, { ok: false, requestId: body.requestId, capability: 'bridge.choice', code: 'frame_unavailable', error: 'frame could not be loaded' });
+            return;
+          }
+          const now = new Date();
+          let deliveryForm: Form | undefined;
+          try {
+            const currentItem = surfacePayload(ledger, bridgeFrame, now).groups.flatMap((g: any) => g.items).find((i: any) => i.id === body.requestId);
+            if (currentItem?.allocation) deliveryForm = windowArrivalForm(currentItem.allocation, currentItem.deliveryState);
+          } catch {}
+          const result = resolveBridgeChoice({
+            ledger, sourcesPath: opts.sourcesPath, requestId: body.requestId, verb: body.verb,
+            frame: bridgeFrame, now, ...(deliveryForm ? { deliveryForm } : {}),
+            override: body.override === true,
+          });
+          if (!result.ok) {
+            json(res, result.status, { ok: false, requestId: body.requestId, capability: 'bridge.choice', code: result.code, error: result.error });
+            return;
+          }
+          json(res, 200, result);
           return;
         }
         if (!opts.dshApprovalBroker) { json(res, 404, { error: 'no approval broker' }); return; }
@@ -1469,7 +1498,7 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServerHand
         if (!requireAuth(req, res)) return;
         const body = JSON.parse(await readBody(req)) as {
           id?: string; path?: string; adapter?: string; key?: string;
-          summary?: string; status?: string; kind?: string; backfill?: boolean;
+          summary?: string; status?: string; kind?: string; backfill?: boolean; replyPath?: string;
         };
         if (!body.id || !body.path || !body.key) throw new Error('id, path and key are required');
         addSource({
@@ -1479,6 +1508,7 @@ export async function startUiServer(opts: UiServerOptions): Promise<UiServerHand
           key: body.key,
           fields: { summary: body.summary, status: body.status, kind: body.kind },
           backfill: body.backfill === true,
+          ...(typeof body.replyPath === 'string' && body.replyPath.trim() ? { reply: { path: body.replyPath.trim() } } : {}),
         }, opts.sourcesPath);
         json(res, 200, { ok: true });
         return;

@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import type { LedgerEvent } from '../core/types.js';
 import { ATTN_UNAVAILABLE_REASON, BOOTSTRAP_FRAME_REASON } from '../core/model-readiness.js';
 import { writeTextAtomic } from './autonomy-recovery.js';
+import { BRIDGE_CHOICE_CAPABILITY } from './bridge-choice.js';
 
 export type FrictionKind = 'source_receipt_unresolved' | 'reply_outbox_stuck' | 'held_unreleased' | 'repeated_fallback' | 'repeated_ignore';
 
@@ -138,6 +139,7 @@ export function scanFrictionFeed(events: LedgerEvent[], options: FrictionScanOpt
   // 1) Source writeback receipts that never reached a proven outcome.
   const receiptGroups = new Map<string, Array<Timed & { evidence: string }>>();
   for (const r of resolutions.values()) {
+    if (r.capability === BRIDGE_CHOICE_CAPABILITY) continue;
     const needsCandidate = (r.status === 'submitted' && nowMs - r.ms >= staleMs) || (['failed', 'timeout', 'unavailable'].includes(r.status) && r.ms >= windowStart);
     if (!needsCandidate) continue;
     const key = r.capability + '|' + r.status;

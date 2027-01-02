@@ -1,7 +1,7 @@
 {
   "name": "hozo-source-bridge",
-  "version": "0.1.0",
-  "description": "Local submit-only Source Bridge for Hozo: append attention requests to an existing custom JSONL source; MCP tool hozo_request_attention. No native approvals, no writeback, no user decision.",
+  "version": "0.2.0",
+  "description": "Local Source Bridge for Hozo: append attention requests to an existing custom JSONL source; optional explicit-choice reply file and MCP tools hozo_request_attention / hozo_wait_for_decision. No native approvals, no source writeback, no fabricated receipts.",
   "type": "module",
   "bin": {
     "hozo-source-bridge": "./cli.mjs",

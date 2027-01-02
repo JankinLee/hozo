@@ -107,6 +107,12 @@ function requestSectionText(request: AttentionRequest): string {
   const lines: string[] = [];
   lines.push('REQUEST ' + clean(request.id, 120) + ' · source=' + clean(request.source, 60) + ' · class=' + (request.class ?? '?') + ' · priority=' + String(request.priority ?? '?') + (request.kind ? ' · kind=' + request.kind : ''));
   lines.push('request.summary: ' + clean(request.summary, 1200));
+  if (request.options?.length) {
+    for (const option of request.options) {
+      lines.push('request.option: id=' + clean(option.id, 60) + ' · label=' + clean(option.label, 160)
+        + (option.description ? ' · description=' + clean(option.description, 400) : ''));
+    }
+  }
   lines.push('request.deadline: ' + (request.deadline ?? 'none') + ' · request.irreversible: ' + String(request.irreversible ?? false));
   if (request.provenance) lines.push('request.provenance: ' + request.provenance);
   if (request.grounds) {

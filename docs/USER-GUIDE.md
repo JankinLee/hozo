@@ -74,11 +74,14 @@
 | key | 条目唯一键，如 `dispatchId` |
 | summary / status | 字段映射 |
 | backfill | 勾选 = 首次拉取读入已有条目；之后只读新条目（不会每 tick 重放） |
+| reply（可选） | 本地追加回复文件（绝对路径、普通文件，不能是符号链接；不能通过大小写/符号链接/硬链接别名指向或位于任一来源读取路径/目录内；各来源回复路径唯一）。配置后，请求自带的 `options` 才会在到期卡片上显示为选择按钮；点击写入该文件并记本地「已写入回复文件（发起方未确认）」。不是审批/执行，无来源回执；Source Bridge CLI/MCP 可读取。 |
 
 源添加后不需要重启；daemon 下一次 tick 重新读取 `sources.yaml`。源状态记录在 `workspace/state/sources-status.json`（last pull / count / error）；读取失败时 Sources 会显示红色 **error** chip，详情看 `app-daemon.log`。
  - 源文件按行游标读取：只消费完整且可解析的记录。遇到坏 JSON 或缺 key 时，该源停在这一行并在 Sources 显示错误（不会静默跳过后续记录）；文件末尾未写完的半行会等补齐后在下一次 tick 读取。修正文件后游标从停下的位置继续，不需要重新 backfill。
 
 源可以 **Disable**；自定义源可以 **Remove**。内置 codex / claude 只能 Disable，不能 Remove（删掉也会被默认配置补回）。
+
+- **自定义来源的显式选择（Source Bridge）**：请求条目可带 `options`（1–6 项 `{ id, label, description? }`；Source Bridge 的 MCP/CLI 会生成这些字段）。只有在来源配置了独立的 `reply.path`、来源启用且卡片已经轮到当前窗时，选项才显示为按钮；没人点击就不会产生答案。点击后 Hozo 只把所选写入该本地回复文件（一行 `hozo.bridgeChoice.v1`），并在 ledger 记本地 `bridge.choice`/`submitted` 与 acted，界面显示「已写入本地回复文件（发起方未确认）」。来源读取文件保持只读；没有 agent ack 回传，因此这不是来源回执、不是审批或执行授权。选择与普通「收下」共用投放预算门槛：卡片尚未有 delivery 时，预算不足会要求 Owner 在浏览器确认后才以 `override: true` 记录投放，已有 delivery 不重复计入。未到期请求不显示按钮，写接口也会拒绝新的选择（已有答案的重试/修复除外）。回复文件也是本地敏感文件（可能含 Owner 尚未被读取的选择），不要提交到公共仓库；Source Bridge 的 `hozo_wait_for_decision` / `cli wait` 以 `sourceKey`（即提交时的 `attentionId`）读取它，超时只表示还没有答案。
 
 - **AgentOS 目前只读**：harness-os 没有公开的决策回写接口。interrupted 调度仍会显示，但只有「AgentOS 决策通道不可用」提示（指引去 AgentOS 原飞书卡片 / 话题自行处理），Hozo 不提供恢复 / 终止按钮，也不会向 AgentOS 写入决定；旧的 `HOZO_AGENTOS_ATTENTION_*` 环境变量不再需要也不再生效。
 

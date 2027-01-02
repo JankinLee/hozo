@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { AttentionRequest, RequestClass } from '../../core/types.js';
+import { normalizeSourceOptions } from '../../core/source-options.js';
 import { completeJsonlLines } from './jsonl-lines.js';
 
 export type GenericAdapter = 'json_array' | 'jsonl';
@@ -7,7 +8,7 @@ export type GenericAdapter = 'json_array' | 'jsonl';
 export interface GenericConfig {
   adapter: GenericAdapter;
   key: string;
-  fields?: { summary?: string; status?: string; kind?: string };
+  fields?: { summary?: string; status?: string; kind?: string; options?: string };
 }
 
 export interface GenericCursor {
@@ -43,6 +44,10 @@ function toRequest(sourceId: string, item: Record<string, unknown>, cfg: Generic
   const status = cfg.fields?.status ? String(item[cfg.fields.status] ?? '') : '';
   const raw = cfg.fields?.summary ? item[cfg.fields.summary] : undefined;
   const summary = short(typeof raw === 'string' ? raw : JSON.stringify(item));
+  // Structured choices are an explicit source contract (Source Bridge). They only become clickable
+  // when the Owner configures a reply channel; otherwise they remain inert request data.
+  const rawOptions = cfg.fields?.options ? item[cfg.fields.options] : item.options;
+  const options = normalizeSourceOptions(rawOptions);
   const { cls, kind, priority } = classify(status);
   // E1: only whitelisted scalar source facts travel with the request (never instruction/token/capsule).
   // AgentOS collaboration-inbox rows use dispatchId + status (pending|interrupted|resuming); only
@@ -60,6 +65,8 @@ function toRequest(sourceId: string, item: Record<string, unknown>, cfg: Generic
     evidenceRefs: [path + '#' + key],
     provenance: 'agent_output',
     sourceRef,
+    ...(options ? { options } : {}),
+    ...(options ? { noMerge: true } : {}),
   };
 }
 

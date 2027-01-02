@@ -1,5 +1,6 @@
 import type { Ledger } from '../infrastructure/ledger.js';
 import type { LedgerEvent, ResolutionRecord } from '../core/types.js';
+import { BRIDGE_CHOICE_CAPABILITY } from './bridge-choice.js';
 import {
   CODEX_APPROVAL_OUTCOMES,
   CODEX_QUESTION_CAPABILITY,
@@ -112,6 +113,10 @@ export function sweepSubmittedResolutions(
   let count = 0;
   for (const [id, current] of latest) {
     if (current.status !== 'submitted' || skip.has(id)) continue;
+    // Source Bridge choices are a local file outbox, not a native source write awaiting an ack.
+    // They have no source receipt; keep the explicit "submitted/unconfirmed" state instead of
+    // manufacturing a timeout that would imply an acknowledgement was expected and lost.
+    if (current.capability === BRIDGE_CHOICE_CAPABILITY) continue;
     const at = Date.parse(current.at);
     if (!Number.isFinite(at) || nowMs - at <= timeoutMs) continue;
     ledger.append({ kind: 'resolution', at: settledAt, resolution: timeoutResolution(current, settledAt) });

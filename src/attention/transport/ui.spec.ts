@@ -2165,6 +2165,157 @@ async function domWait(ev: (expr: string) => Promise<any>, expr: string, what: s
 }
 
 const domChrome = findChromeExecutable();
+test('P3 real DOM: generic source options render as explicit choice buttons only with a reply file, write the local answer, and close with unconfirmed wording', { skip: domChrome ? false : 'Chrome/Edge not installed' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hozo-ui-bridge-choice-dom-'));
+  const fp = join(dir, 'frame.md');
+  writeFrame(fp, { goal: 'g', doneWhen: 'd', never: [] });
+  const rawFrame = readFileSync(fp, 'utf8');
+  const fm = rawFrame.match(/```yaml\n([\s\S]*?)\n```/);
+  assert.ok(fm);
+  const fdoc = parseDocument(fm![1]);
+  fdoc.set('windows', [{ id: 'always', start: '00:00', end: '23:59', depth: 'deep', days: ['all'] }]);
+  fdoc.set('quiet', []);
+  writeFileSync(fp, rawFrame.replace(fm![0], '```yaml\n' + fdoc.toString() + '\n```'));
+  const ledger = new Ledger(join(dir, 'l.jsonl'));
+  const bridgeFile = join(dir, 'bridge.jsonl');
+  const answersFile = join(dir, 'answers.jsonl');
+  writeFileSync(bridgeFile, '');
+  writeFileSync(answersFile, '');
+  const sourcesPath = join(dir, 'sources.yaml');
+  saveSources({
+    version: 1,
+    sources: {
+      'agent-bridge': {
+        enabled: true, consentAt: '2027-01-02T00:00:00.000Z', mode: 'read_only', paths: [bridgeFile],
+        adapter: 'jsonl', key: 'attentionId', fields: { summary: 'summary', status: 'status' }, reply: { path: answersFile },
+      },
+    },
+  }, sourcesPath);
+  const req: AttentionRequest = {
+    id: 'agent-bridge:dom-choice:pending', source: 'agent-bridge', summary: 'Bridge choice DOM 请求',
+    class: 'decide', priority: 2, kind: 'decision', noMerge: true,
+    options: [{ id: 'adopt', label: '采纳方案 1' }, { id: 'hold', label: '暂缓' }],
+    sourceRef: { dispatchId: 'dom-choice', status: 'pending' },
+  };
+  ledger.append({ kind: 'request_received', at: '2027-01-02T00:00:00Z', request: req });
+  appendTestAllocation(ledger, req, { requestIds: [req.id], revision: 1, form: 'now', decidedAt: '2027-01-02T00:00:01Z' });
+  const readyCfg = join(dir, 'ready-config.json');
+  writeFileSync(readyCfg, JSON.stringify({ model: { provider: 'deepseek', name: 'deepseek-flash', apiKey: 'sk-test-ready' } }));
+  const prevConfig = process.env.HOZO_CONFIG;
+  const prevDir = process.env.HOZO_ATTENTION_DIR;
+  process.env.HOZO_CONFIG = readyCfg;
+  process.env.HOZO_ATTENTION_DIR = dir;
+  invalidateModelStatusCache();
+  const ui = await startUiServer({ port: 0, ledgerPath: ledger.filePath, framePath: fp, sourcesPath, workspace: join(dir, 'ws'), token: 'bridge-choice-token' });
+  const cardExpr = 'Array.from(document.querySelectorAll("#todayList .card")).find(function(c){return c.textContent.indexOf("Bridge choice DOM 请求")>=0})';
+  try {
+    await withRealDom(ui.url, async (ev) => {
+      await domWait(ev, '!!' + cardExpr, 'bridge choice card');
+      const info = await ev('(() => { var c=' + cardExpr + '; return { buttons: Array.from(c.querySelectorAll(".actions button")).map(function(b){return b.textContent}), note: c.querySelector(".bridge-choice-source") ? c.querySelector(".bridge-choice-source").textContent : "" }; })()');
+      assert.ok(info.buttons.includes('采纳方案 1'), 'source-provided option label rendered: ' + info.buttons.join(','));
+      assert.ok(info.buttons.includes('暂缓'));
+      assert.match(info.note, /本地回复文件/);
+      assert.match(info.note, /发起方确认前不视为已读/);
+      await ev('(function(){ var c=' + cardExpr + '; var b=Array.from(c.querySelectorAll(".actions button")).find(function(x){return x.textContent.indexOf("采纳方案 1")>=0}); b.click(); return true; })()');
+      await domWait(ev, '!!document.getElementById("notice") && !document.getElementById("notice").hidden && document.getElementById("notice").innerText.indexOf("已写入本地回复文件")>=0 && document.getElementById("notice").innerText.indexOf("发起方未确认")>=0', 'bridge choice local-written notice', 15000);
+      await domWait(ev, 'window.__hozoLoadBusy === false && !Array.from(document.querySelectorAll("#todayList .card")).some(function(c){return c.textContent.indexOf("Bridge choice DOM 请求")>=0})', 'bridge choice removed from today', 15000);
+      await domWait(ev, '(function(){var r=Array.from(document.querySelectorAll("#closedList .qrow")).find(function(x){return x.textContent.indexOf("Bridge choice DOM 请求")>=0}); return !!r && r.textContent.indexOf("已选择")>=0 && r.textContent.indexOf("采纳方案 1")>=0 && r.textContent.indexOf("已写入本地回复文件（发起方未确认）")>=0;})()', 'closed bridge choice row with unconfirmed wording', 15000);
+    });
+    const answerLines = readFileSync(answersFile, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.equal(answerLines.length, 1);
+    assert.equal(answerLines[0].requestId, req.id);
+    assert.equal(answerLines[0].optionId, 'adopt');
+    assert.equal(answerLines[0].sourceKey, 'dom-choice');
+    assert.equal(answerLines[0].label, '采纳方案 1');
+    const resolution = ledger.all().find((e): e is Extract<LedgerEvent, { kind: 'resolution' }> => e.kind === 'resolution' && e.resolution.requestId === req.id);
+    assert.equal(resolution?.resolution.capability, 'bridge.choice');
+    assert.equal(resolution?.resolution.status, 'submitted');
+    assert.equal(resolution?.resolution.receipt, undefined);
+    assert.equal(ledger.all().filter(e => e.kind === 'acted' && e.requestId === req.id).length, 1);
+    assert.equal(ledger.all().filter(e => e.kind === 'delivery' && e.requestId === req.id).length, 1, 'choice handling consumes exactly one delivery');
+    assert.equal(readFileSync(bridgeFile, 'utf8'), '', 'source read file unchanged by the choice');
+  } finally {
+    await ui.close();
+    if (prevConfig === undefined) delete process.env.HOZO_CONFIG; else process.env.HOZO_CONFIG = prevConfig;
+    if (prevDir === undefined) delete process.env.HOZO_ATTENTION_DIR; else process.env.HOZO_ATTENTION_DIR = prevDir;
+    invalidateModelStatusCache();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test('P3 real DOM: a choice on an undelivered card respects the budget gate, asks for explicit override, and records the override delivery', { skip: domChrome ? false : 'Chrome/Edge not installed' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hozo-ui-bridge-choice-budget-'));
+  const fp = join(dir, 'frame.md');
+  writeFrame(fp, { goal: 'g', doneWhen: 'd', never: [] });
+  const rawFrame = readFileSync(fp, 'utf8');
+  const fm = rawFrame.match(/```yaml\n([\s\S]*?)\n```/);
+  assert.ok(fm);
+  const fdoc = parseDocument(fm![1]);
+  fdoc.set('windows', [{ id: 'always', start: '00:00', end: '23:59', depth: 'deep', days: ['all'] }]);
+  fdoc.set('quiet', []);
+  fdoc.set('budget', { deepPerDay: 0, glancePerDay: 20, interruptionsPerHour: 3 });
+  writeFileSync(fp, rawFrame.replace(fm![0], '```yaml\n' + fdoc.toString() + '\n```'));
+  const ledger = new Ledger(join(dir, 'l.jsonl'));
+  const bridgeFile = join(dir, 'bridge.jsonl');
+  const answersFile = join(dir, 'answers.jsonl');
+  writeFileSync(bridgeFile, '');
+  writeFileSync(answersFile, '');
+  const sourcesPath = join(dir, 'sources.yaml');
+  saveSources({
+    version: 1,
+    sources: {
+      'agent-bridge': {
+        enabled: true, consentAt: '2027-01-02T00:00:00.000Z', mode: 'read_only', paths: [bridgeFile],
+        adapter: 'jsonl', key: 'attentionId', fields: { summary: 'summary', status: 'status' }, reply: { path: answersFile },
+      },
+    },
+  }, sourcesPath);
+  const req: AttentionRequest = {
+    id: 'agent-bridge:dom-budget:pending', source: 'agent-bridge', summary: 'Bridge choice budget DOM',
+    class: 'decide', priority: 2, kind: 'decision', noMerge: true,
+    options: [{ id: 'adopt', label: '采纳方案 1' }, { id: 'hold', label: '暂缓' }],
+    sourceRef: { dispatchId: 'dom-budget', status: 'pending' },
+  };
+  ledger.append({ kind: 'request_received', at: '2027-01-02T00:00:00Z', request: req });
+  appendTestAllocation(ledger, req, { requestIds: [req.id], revision: 1, form: 'now', decidedAt: '2027-01-02T00:00:01Z' });
+  const readyCfg = join(dir, 'ready-config.json');
+  writeFileSync(readyCfg, JSON.stringify({ model: { provider: 'deepseek', name: 'deepseek-flash', apiKey: 'sk-test-ready' } }));
+  const prevConfig = process.env.HOZO_CONFIG;
+  const prevDir = process.env.HOZO_ATTENTION_DIR;
+  process.env.HOZO_CONFIG = readyCfg;
+  process.env.HOZO_ATTENTION_DIR = dir;
+  invalidateModelStatusCache();
+  const ui = await startUiServer({ port: 0, ledgerPath: ledger.filePath, framePath: fp, sourcesPath, workspace: join(dir, 'ws'), token: 'bridge-budget-token' });
+  const cardExpr = 'Array.from(document.querySelectorAll("#todayList .card")).find(function(c){return c.textContent.indexOf("Bridge choice budget DOM")>=0})';
+  try {
+    await withRealDom(ui.url, async (ev) => {
+      await domWait(ev, '!!' + cardExpr, 'bridge choice budget card');
+      await ev('window.__bcConfirm=""; window.confirm=function(m){window.__bcConfirm=String(m); return true}; true');
+      await ev('(function(){ var c=' + cardExpr + '; var b=Array.from(c.querySelectorAll(".actions button")).find(function(x){return x.textContent.indexOf("采纳方案 1")>=0}); b.click(); return true; })()');
+      await domWait(ev, '!!document.getElementById("notice") && !document.getElementById("notice").hidden && document.getElementById("notice").innerText.indexOf("已写入本地回复文件")>=0 && document.getElementById("notice").innerText.indexOf("发起方未确认")>=0', 'budget override bridge choice notice', 15000);
+      const confirmText = await ev('window.__bcConfirm || ""');
+      assert.match(confirmText, /预算已满/);
+      assert.match(confirmText, /budget exhausted/);
+      await domWait(ev, 'window.__hozoLoadBusy === false && !Array.from(document.querySelectorAll("#todayList .card")).some(function(c){return c.textContent.indexOf("Bridge choice budget DOM")>=0})', 'budget choice removed from today', 15000);
+      await domWait(ev, '(function(){var r=Array.from(document.querySelectorAll("#closedList .qrow")).find(function(x){return x.textContent.indexOf("Bridge choice budget DOM")>=0}); return !!r && r.textContent.indexOf("已写入本地回复文件（发起方未确认）")>=0;})()', 'budget choice closed row', 15000);
+    });
+    const answerLines = readFileSync(answersFile, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.equal(answerLines.length, 1);
+    assert.equal(answerLines[0].optionId, 'adopt');
+    const events = ledger.all();
+    const delivery = events.find((e): e is Extract<LedgerEvent, { kind: 'delivery' }> => e.kind === 'delivery' && e.requestId === req.id);
+    assert.equal(delivery?.override, true, 'the retry records an explicit budget override delivery');
+    const acted = events.find((e): e is Extract<LedgerEvent, { kind: 'acted' }> => e.kind === 'acted' && e.requestId === req.id);
+    assert.equal(acted?.override, true);
+    assert.equal(events.filter(e => e.kind === 'delivery' && e.requestId === req.id).length, 1, 'exactly one delivery is recorded');
+    assert.equal(events.filter(e => e.kind === 'resolution' && e.resolution.requestId === req.id).length, 1);
+  } finally {
+    await ui.close();
+    if (prevConfig === undefined) delete process.env.HOZO_CONFIG; else process.env.HOZO_CONFIG = prevConfig;
+    if (prevDir === undefined) delete process.env.HOZO_ATTENTION_DIR; else process.env.HOZO_ATTENTION_DIR = prevDir;
+    invalidateModelStatusCache();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 test('P3 real DOM: pending approval quick-grant needs explicit confirmation, is bilingual, writes one narrow grant and revokes per item under Autonomy', { skip: domChrome ? false : 'Chrome/Edge not installed' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hozo-ui-quickgrant-dom-'));
   const fp = join(dir, 'frame.md');

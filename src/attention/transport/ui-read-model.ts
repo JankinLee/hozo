@@ -27,6 +27,7 @@ import { attentionStageStatus } from '../../model.js';
 import { attentionModelReadiness, attentionReadinessForFrame } from '../application/model-readiness.js';
 import { configSourceCandidates, defaultConfigPath, envSourceCandidates, resolvedConfigSource } from '../../config/loader.js';
 import type { DshApprovalBroker, PendingActionView } from '../adapters/approval-bridge.js';
+import { BRIDGE_CHOICE_CAPABILITY, bridgeChoiceViewMap } from '../application/bridge-choice.js';
 import { AGENTOS_DECISION_HANDOFF, AGENTOS_DECISION_UNSUPPORTED_REASON, agentosInterruptedRequests } from '../adapters/agentos-decision.js';
 import { authorityLabel, authorityLabelEn, reasonLabel, reasonLabelEn, resolutionAuthorityLabel, resolutionAuthorityLabelEn } from '../application/reason-label.js';
 import { dshReplyView, latestDshReplyByItem } from '../adapters/replies/dsh-reply.js';
@@ -87,6 +88,7 @@ function confirmedReceipt(r: any): boolean {
 /** Result label is the recorded outcome; autonomy capability is authority, never the result. */
 function handledResultLabel(a: Allocation, r: any): string {
   if (r && r.by === 'a_attn' && r.status === 'succeeded' && r.authorization?.capability === 'm10.source_return') return '已打回';
+  if (r && r.capability === BRIDGE_CHOICE_CAPABILITY && r.status === 'submitted') return '已选择';
   if (r && r.by === 'a_attn' && r.status === 'succeeded' && r.authorization?.allowed === true) {
     return confirmedReceipt(r) ? '已代行' : '已提交';
   }
@@ -265,9 +267,11 @@ function buildSurfaceItems(ledger: Ledger, frame?: Frame, now = new Date()): any
     if (cls.bucket === 'pausedByHozo') item.deferSource = 'hozo';
     else if (cls.bucket === 'deferredByUser') item.deferSource = 'user';
     if (cls.bucket === 'closed') {
+      const bridgeChoice = lastResolution?.capability === BRIDGE_CHOICE_CAPABILITY && lastResolution.status === 'submitted';
       const t = ctx.terminalWithoutInvalidAattn.get(id);
       item.closedKind = t === 'ignored' ? 'ignored'
         : t === 'resolved' ? (lastResolution?.by === 'user' ? 'resolved' : 'resolved-unverified')
+        : bridgeChoice ? 'bridge-choice'
         : (lastResolution && CODEX_SOURCE_DECISION_CAPABILITIES.includes(lastResolution.capability) && isCodexTerminalResolution(lastResolution)) ? 'source-outcome'
         : actedIds.has(id) ? 'acted'
         : t === 'delivered' ? 'legacy-delivered' : 'legacy-absorbed';
@@ -531,6 +535,37 @@ export function withPendingUnavailable(surface: any, ledger: Ledger, broker: Dsh
   return surface;
 }
 
+/**
+ * Attach generic-source choice buttons (Source Bridge reply file) only to items that are already
+ * due and have no live source-action view. This never promotes a deferred/scheduled request:
+ * A_hozo's allocation still decides when it gets the Owner's attention.
+ */
+export function withBridgeChoiceViews(surface: any, ledger: Ledger, sourcesPath?: string): any {
+  const views = bridgeChoiceViewMap(ledger, sourcesPath);
+  if (views.size === 0) return surface;
+  for (const group of surface.groups) {
+    group.items = group.items.map((item: any) => {
+      if (item.pendingAction) return item;
+      if (!(item.deliveryState && item.deliveryState.due === true)) return item;
+      const view = views.get(item.id);
+      return view ? { ...item, pendingAction: view } : item;
+    });
+  }
+  return surface;
+}
+
+/** Same choice views for the legacy due-item arrays; never applied to scheduled rows. */
+export function attachBridgeChoiceToDueItems(items: any[], ledger: Ledger, sourcesPath?: string): any[] {
+  const views = bridgeChoiceViewMap(ledger, sourcesPath);
+  if (views.size === 0) return items;
+  return items.map((item: any) => {
+    if (item.pendingAction) return item;
+    if (!(item.deliveryState && item.deliveryState.due === true)) return item;
+    const view = views.get(item.id);
+    return view ? { ...item, pendingAction: view } : item;
+  });
+}
+
 /** Pending source decisions must stay visible: pull them into focus, including orphans no normal bucket shows. */
 export function withPendingInSurface(surface: any, broker: DshApprovalBroker | undefined, ledger: Ledger, frame: Frame | null | undefined, now = new Date()): any {
   const archived = archivedRequestIds(ledger.all());
@@ -683,6 +718,7 @@ export function statusPayload(ledger: Ledger, framePath?: string, heartbeatPath?
       enabled: src.enabled,
       detected: src.paths.some(p => existsSync(p)),
       path: src.paths[0] ?? '',
+      ...(src.reply ? { replyChannel: true } : {}),
       ...(sourceStatus[id] ?? {}),
     }));
   } catch (error) {
@@ -754,6 +790,7 @@ export function statusPayload(ledger: Ledger, framePath?: string, heartbeatPath?
   const surface = surfacePayload(ledger, frame ?? undefined, now);
   const surfaceWithPending = withPendingInSurface(surface, dshApprovalBroker, ledger, frame ?? undefined, now);
   withPendingUnavailable(surfaceWithPending, ledger, dshApprovalBroker, agentosChannel);
+  withBridgeChoiceViews(surfaceWithPending, ledger, sourcesPath);
   // Counters are read after the live pending overlay: a promoted question/deferred item must not
   // be reported as pending 0 / deferred 1 while it is rendered in Up next.
   surfaceWithPending.counts = surfaceCounts(surfaceWithPending.groups);

@@ -49,9 +49,25 @@ export interface PendingQuestionView {
 
 export type QuestionCapability = 'dsh.question' | 'claude.question' | 'codex.question';
 
+/**
+ * Explicit-choice channel for a generic source with an owner-configured local reply file.
+ * The option verb is the source-provided option id; resolving it appends a local answer record
+ * and is never presented as a native approval or a confirmed source receipt.
+ */
+export type BridgeChoiceCapability = 'bridge.choice';
+export interface PendingChoiceOption {
+  verb: string;
+  label: string;
+  description?: string;
+}
+export interface PendingChoiceView {
+  capability: BridgeChoiceCapability;
+  options: PendingChoiceOption[];
+}
+
 // AgentOS (harness-os) exposes no decision writeback interface: it is never a pending action.
 // Interrupted dispatches are read-only handoff items (see agentos-decision.ts).
-export type PendingActionView = PendingApprovalView | PendingQuestionView;
+export type PendingActionView = PendingApprovalView | PendingQuestionView | PendingChoiceView;
 
 /** One item of a DSH AskUserQuestionAnswer batch. */
 export interface DshQuestionAnswer {

@@ -7,6 +7,13 @@ export type Execution = 'self' | 'delegate' | 'human' | 'n/a';
 export type Form = 'now' | 'batch' | 'defer';
 export type Visibility = 'surfaced' | 'listed' | 'absorbed';
 
+/** One explicit choice supplied by a source that has an owner-configured local reply channel. */
+export interface AttentionOption {
+  id: string;
+  label: string;
+  description?: string;
+}
+
 export interface AttentionRequest {
   id: string;
   source: string;
@@ -22,6 +29,11 @@ export interface AttentionRequest {
    * per member; the raw per-event request snapshots remain in the append-only ledger.
    */
   evidenceText?: string;
+  /**
+   * Optional structured choices from a source with an explicit reply channel. They are display and
+   * Owner-selection data only: never an instruction, authority, approval or source receipt.
+   */
+  options?: AttentionOption[];
   class: RequestClass;
   priority: number;
   bucket?: 'exception' | 'monitor' | 'investment';
