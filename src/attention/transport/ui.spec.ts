@@ -2367,6 +2367,7 @@ test('P3 real DOM: A_hozo M10 paths without source options render as Hozo-sugges
     requestIds: [req.id], revision: 1, form: 'now', decidedAt: '2027-01-02T00:00:01Z',
     decision: { intent: 'decision', m10Mode: 'value_tradeoff', assessment: m10 },
   });
+  ledger.append({ kind: 'prepared', at: '2027-01-02T00:00:01.500Z', requestId: req.id, prepared: { requestId: req.id, kind: 'decision_brief', content: '【结论】Hozo M10 choice DOM\n【关键依据】A and B analyzed\n【选项与取舍】A or B\n【风险 / 不可逆】none\n【建议】A\n【不回复默认】wait', createdAt: '2027-01-02T00:00:01.500Z' } });
   const readyCfg = join(dir, 'ready-config.json');
   writeFileSync(readyCfg, JSON.stringify({ model: { provider: 'deepseek', name: 'deepseek-flash', apiKey: 'sk-test-ready' } }));
   const prevConfig = process.env.HOZO_CONFIG;
@@ -2379,11 +2380,13 @@ test('P3 real DOM: A_hozo M10 paths without source options render as Hozo-sugges
   try {
     await withRealDom(ui.url, async (ev) => {
       await domWait(ev, '!!' + cardExpr, 'M10 choice card');
-      const info = await ev('(() => { var c=' + cardExpr + '; return { buttons: Array.from(c.querySelectorAll(".actions button")).map(function(b){return b.textContent}), note: c.querySelector(".bridge-choice-source") ? c.querySelector(".bridge-choice-source").textContent : "" }; })()');
+      const info = await ev('(() => { var c=' + cardExpr + '; var pb=c.querySelector(".prepared-block"); var ac=c.querySelector(".actions"); return { buttons: Array.from(c.querySelectorAll(".actions button")).map(function(b){return b.textContent}), note: c.querySelector(".bridge-choice-source") ? c.querySelector(".bridge-choice-source").textContent : "", actionsAfterContext: !!(pb && ac && (pb.compareDocumentPosition(ac) & Node.DOCUMENT_POSITION_FOLLOWING)), hasEditBox: !!c.querySelector(".prepared-edit-box") }; })()');
       assert.ok(info.buttons.includes('Hozo 方案 A'), 'A_hozo path label rendered: ' + info.buttons.join(','));
       assert.ok(info.buttons.includes('Hozo 方案 B'));
       assert.match(info.note, /Hozo 根据判断给出的路径/);
       assert.match(info.note, /发起方确认前不视为已读/);
+      assert.equal(info.actionsAfterContext, true, 'choice actions render after the prepared decision context');
+      assert.equal(info.hasEditBox, false, 'no dead local-edit box on a card with pending return choices');
       await ev('(function(){ var c=' + cardExpr + '; var b=Array.from(c.querySelectorAll(".actions button")).find(function(x){return x.textContent.indexOf("Hozo 方案 A")>=0}); b.click(); return true; })()');
       await domWait(ev, '!!document.getElementById("notice") && !document.getElementById("notice").hidden && document.getElementById("notice").innerText.indexOf("已写入本地回复文件")>=0', 'M10 choice local-written notice', 15000);
       await domWait(ev, '(function(){var r=Array.from(document.querySelectorAll("#closedList .qrow")).find(function(x){return x.textContent.indexOf("Hozo M10 choice DOM")>=0}); return !!r && r.textContent.indexOf("已选择")>=0 && r.textContent.indexOf("Hozo 方案 A")>=0 && r.textContent.indexOf("已写入本地回复文件（发起方未确认）")>=0;})()', 'closed M10 choice row with selected label', 15000);
@@ -5108,7 +5111,7 @@ test('R170 EN scan: real browser switch to English has no Chinese UI across Toda
       // Today
       const ariaAfterSwitch = await ev("(() => { var ta=document.querySelector('#todayList textarea.prepared-edit'); if(!ta) return null; var det=ta.closest('details'); if(det) det.open=true; var btn=Array.from(document.querySelectorAll('#todayList .card button')).find(function(b){return b.textContent.indexOf('Acknowledge')>=0}); return { label: ta.getAttribute('aria-label'), title: btn ? btn.title : '' }; })()");
       assert.ok(ariaAfterSwitch, 'prepared textarea exists');
-      assert.equal(ariaAfterSwitch.label, 'Editable prepared content', 'textarea aria-label follows the language switch');
+      assert.equal(ariaAfterSwitch.label, 'Editable details (local record only)', 'textarea aria-label follows the language switch');
       assert.match(ariaAfterSwitch.title, /Only recorded locally/, 'Act title follows the language switch');
       // task-123: search placeholder/aria and pending question form are fully English in EN
       const searchAttrs = await ev("({ph: document.getElementById('nowSearch').placeholder, aria: document.getElementById('nowSearch').getAttribute('aria-label')})");
