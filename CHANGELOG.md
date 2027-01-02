@@ -5,6 +5,10 @@
 ### Added
 - A reproducible real demo: actual Claude Code 2.1.283 `PermissionRequest` → Hozo daemon/Web UI → LLM Judge/Prepare via Magpie 0.1.8185 (`deepseek/deepseek-flash`) → real Chrome UI click on Allow once → Claude continues → Hozo ledger receipt `submitted → succeeded` (`source=claude`, `outcome=allowed-once`). Includes a 2-minute narrated video, real screenshots, evidence JSON, a Chinese transcript and the isolated runner script in `docs/demo` / `scripts/claude-permission-demo.mjs`; the automated click is not a human usability study and this is not Mac or community acceptance.
 - macOS Keychain backend for model key save/migration (`keychain:` references via `/usr/bin/security`), with injected-runner unit tests and fail-closed handling when Keychain is unavailable or locked. Not yet verified on a physical Mac; Windows keeps DPAPI (`dpapi:`).
+- macOS arm64 Electron alpha build path (unreleased): standard Mac application menu roles, native login-item settings (Windows keeps `path`/`--hidden` args), Template tray icon and POSIX process-group force restart. Adds `build/icon.icns`, `electron-builder.mac.yml`, `pnpm package:mac-alpha` and `pnpm smoke:electron-mac`. macOS CI produces an ad-hoc-signed `Hozo.app`/zip, verifies metadata/signature/checksum, then launches the packaged app with isolated HOME and checks its screenshot and daemon shutdown. Not Developer ID-signed/notarized, not publicly released, and not real-Mac interactive GUI/Keychain/tray/login-item acceptance.
+
+### Fixed
+- Electron force-restart on macOS/Linux no longer invokes the Windows-only `taskkill`; it uses the shared POSIX process-group termination path.
 
 ## 1.1.0 — 2027-01-02
 
