@@ -12,6 +12,7 @@
 
 ### Fixed
 - Electron force-restart on macOS/Linux no longer invokes the Windows-only `taskkill`; it uses the shared POSIX process-group termination path.
+- Auto-memory index injection no longer lets the generated `# Memory Index` title consume the 320-character budget and drop every pointer: only one-line memory entries are composed, so long first entries remain visible in Judge/Prepare context.
 
 ## 1.1.0 — 2027-01-02
 

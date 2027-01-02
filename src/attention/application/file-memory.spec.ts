@@ -50,6 +50,21 @@ test('loadMemoryIndexBlock injects the Hozo-maintained index only, bounded by ch
   assert.ok(clipped.block.length <= 140);
 });
 
+test('loadMemoryIndexBlock keeps pointer lines when the generated index title would crowd out a long first entry', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hozo-memory-long-entry-'));
+  const ledgerPath = join(dir, 'ledger.jsonl');
+  const store = attentionMemoryStore(ledgerPath);
+  const description = 'x'.repeat(160);
+  store.save({ name: 'Owner workflow feedback', description, type: 'feedback', content: 'not-in-the-index' });
+  const raw = store.readIndexIfExists()!;
+  assert.match(raw, /# Memory Index/);
+  const block = loadMemoryIndexBlock(ledgerPath, 320)!;
+  assert.ok(block, 'the index still loads when one long entry exceeds the remaining budget');
+  assert.match(block.block, /Owner workflow feedback/, 'the memory pointer survives instead of being replaced by the title');
+  assert.equal(block.block.includes('# Memory Index'), false, 'the generated title is not injected as the only body');
+  assert.ok(block.block.length <= 320);
+});
+
 test('resolveAutonomyContext auto-loads the memory index only with a ledger path and when memory is enabled', () => {
   const dir = mkdtempSync(join(tmpdir(), 'hozo-memory-context-'));
   const ledger = new Ledger(join(dir, 'ledger.jsonl'));
