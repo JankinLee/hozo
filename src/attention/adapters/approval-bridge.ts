@@ -59,9 +59,11 @@ export interface PendingChoiceOption {
   verb: string;
   label: string;
   description?: string;
+  recommended?: boolean;
 }
 export interface PendingChoiceView {
   capability: BridgeChoiceCapability;
+  origin?: 'source' | 'hozo.m10';
   options: PendingChoiceOption[];
 }
 

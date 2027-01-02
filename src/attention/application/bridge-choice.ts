@@ -7,9 +7,9 @@ import { archivedRequestIds } from '../core/archive.js';
 import { canDeliver, isDeliveryForm } from '../core/budget.js';
 import { defaultActForm } from '../core/delivery-window.js';
 import { buildSurfaceContext, classifySurfaceUnit } from '../core/surface-state.js';
-import { normalizeSourceOptions } from '../core/source-options.js';
 import { loadSources, sourceReplyPathError, type SourceConfig, type SourcesFile } from '../infrastructure/sources.js';
 import type { PendingChoiceView } from '../adapters/approval-bridge.js';
+import { decisionChoicesFor, latestJudgeFor, type DecisionChoice, type DecisionChoiceOrigin } from './decision-choices.js';
 
 /** Stable capability / answer-schema identifiers for the Source Bridge explicit-choice channel. */
 export const BRIDGE_CHOICE_CAPABILITY = 'bridge.choice';
@@ -25,6 +25,10 @@ export interface BridgeChoiceAnswer {
   sourceKey?: string;
   optionId: string;
   label: string;
+  /** Where the choice came from: source-supplied options or A_hozo M10 paths. */
+  optionSource?: DecisionChoiceOrigin;
+  description?: string;
+  recommended?: boolean;
   decidedAt: string;
 }
 
@@ -155,11 +159,17 @@ export function bridgeChoiceViewMap(ledger: Ledger, sourcesPath?: string): Map<s
     const src = sources.sources[request.source];
     if (!src || !src.enabled || !supportsBridgeChoice(request.source, src)) continue;
     if (!replyTargetFor(sources, request.source).ok) continue;
-    const options = normalizeSourceOptions(request.options);
-    if (!options || options.length === 0) continue;
+    const choiceSet = decisionChoicesFor(request, latestJudgeFor(events, id));
+    if (!choiceSet) continue;
     views.set(id, {
       capability: BRIDGE_CHOICE_CAPABILITY,
-      options: options.map(o => ({ verb: o.id, label: o.label, ...(o.description ? { description: o.description } : {}) })),
+      origin: choiceSet.origin,
+      options: choiceSet.options.map(o => ({
+        verb: o.id,
+        label: o.label,
+        ...(o.description ? { description: o.description } : {}),
+        ...(o.recommended !== undefined ? { recommended: o.recommended } : {}),
+      })),
     });
   }
   return views;
@@ -188,6 +198,9 @@ function readAnswerFile(replyPath: string, requestId: string): AnswerFileState {
       ...(typeof item.sourceKey === 'string' && item.sourceKey ? { sourceKey: item.sourceKey } : {}),
       optionId: String(item.optionId ?? ''),
       label: String(item.label ?? ''),
+      ...(item.optionSource === 'source' || item.optionSource === 'hozo.m10' ? { optionSource: item.optionSource } : {}),
+      ...(typeof item.description === 'string' && item.description ? { description: item.description } : {}),
+      ...(typeof item.recommended === 'boolean' ? { recommended: item.recommended } : {}),
       decidedAt: String(item.decidedAt ?? ''),
     };
     if (!matching) matching = answer;
@@ -247,9 +260,6 @@ export function resolveBridgeChoice(args: {
   const target = replyTargetFor(sources, request.source);
   if (!target.ok) return fail(409, 'reply_channel_unavailable', target.error);
   if (!verb) return fail(400, 'verb_required', 'choice is required');
-  const options = normalizeSourceOptions(request.options);
-  const option = options?.find(o => o.id === verb);
-  if (!option) return fail(400, 'invalid_choice', 'choice is not one of this request\'s offered options');
   if (archivedRequestIds(events).has(requestId)) return fail(409, 'archived', 'request is archived');
   const allocation = latestAllocation(events, requestId);
   if (!allocation || allocation.disposition !== 'accept') return fail(409, 'not_allocated', 'request has no active allocation');
@@ -262,14 +272,49 @@ export function resolveBridgeChoice(args: {
   }
   const now = args.now ?? new Date();
   const decidedAt = now.toISOString();
-  const baseAnswer = (label: string, answerId?: string): BridgeChoiceAnswer => ({
+
+  const judge = latestJudgeFor(events, requestId);
+  const choiceSet = decisionChoicesFor(request, judge);
+  let origin: DecisionChoiceOrigin = choiceSet?.origin ?? 'source';
+  let option: DecisionChoice | undefined = choiceSet?.options.find(o => o.id === verb);
+  const existingAnswer = fileState.matching;
+  if (!option) {
+    // An idempotent retry / repair may carry a previously offered id even if a later Judge
+    // replaced the M10 paths. Only an already-recorded or already-written choice can use that
+    // stale id; a fresh stale click fails closed.
+    const priorResolution = latestResolution && (latestResolution.status === 'submitted' || latestResolution.status === 'succeeded')
+      ? latestResolution : undefined;
+    if (priorResolution && priorResolution.verb === verb) {
+      option = {
+        id: verb,
+        label: priorResolution.verbLabel ?? existingAnswer?.label ?? verb,
+        ...(existingAnswer?.description ? { description: existingAnswer.description } : {}),
+        ...(existingAnswer?.recommended !== undefined ? { recommended: existingAnswer.recommended } : {}),
+      };
+      origin = existingAnswer?.optionSource ?? (verb.startsWith('hozo-m10-') ? 'hozo.m10' : 'source');
+    } else if (existingAnswer && existingAnswer.optionId === verb) {
+      option = {
+        id: verb,
+        label: existingAnswer.label || verb,
+        ...(existingAnswer.description ? { description: existingAnswer.description } : {}),
+        ...(existingAnswer.recommended !== undefined ? { recommended: existingAnswer.recommended } : {}),
+      };
+      origin = existingAnswer.optionSource ?? (verb.startsWith('hozo-m10-') ? 'hozo.m10' : 'source');
+    }
+  }
+  if (!option) return fail(400, 'invalid_choice', 'choice is not one of this request\'s currently offered options');
+
+  const baseAnswer = (chosen: DecisionChoice, answerId?: string): BridgeChoiceAnswer => ({
     schema: BRIDGE_CHOICE_ANSWER_SCHEMA,
-    answerId: answerId || answerIdFor(requestId, option.id),
+    answerId: answerId || answerIdFor(requestId, chosen.id),
     requestId,
     source: request.source,
     ...(typeof request.sourceRef?.dispatchId === 'string' && request.sourceRef.dispatchId ? { sourceKey: String(request.sourceRef.dispatchId) } : {}),
-    optionId: option.id,
-    label,
+    optionId: chosen.id,
+    label: chosen.label,
+    optionSource: origin,
+    ...(chosen.description ? { description: chosen.description } : {}),
+    ...(chosen.recommended !== undefined ? { recommended: chosen.recommended } : {}),
     decidedAt,
   });
 
@@ -312,7 +357,7 @@ export function resolveBridgeChoice(args: {
     budgetOverride = !check.ok;
   }
 
-  const answer = fileState.matching ?? baseAnswer(option.label);
+  const answer = fileState.matching ?? baseAnswer(option);
   let written = false;
   if (!fileState.matching) {
     try {
@@ -334,6 +379,7 @@ export function resolveBridgeChoice(args: {
       id: 'res_' + randomUUID(),
       requestId,
       verb: option.id,
+      verbLabel: option.label,
       by: 'user',
       capability: BRIDGE_CHOICE_CAPABILITY,
       status: 'submitted',

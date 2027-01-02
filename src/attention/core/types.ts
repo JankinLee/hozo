@@ -319,6 +319,8 @@ export interface ResolutionRecord {
   requestId: string;
   /** user verb; omitted when the source cancels before a decision. */
   verb?: string;
+  /** Human-readable selected option label for bridge.choice (display only; never evidence). */
+  verbLabel?: string;
   /** omitted when the source cancels/fails before any user decision. */
   by?: 'user' | 'a_attn';
   capability: string;

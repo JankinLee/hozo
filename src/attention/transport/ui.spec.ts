@@ -2316,6 +2316,95 @@ test('P3 real DOM: a choice on an undelivered card respects the budget gate, ask
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('P3 real DOM: A_hozo M10 paths without source options render as Hozo-suggested choices and return the explicit label', { skip: domChrome ? false : 'Chrome/Edge not installed' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hozo-ui-m10-choice-dom-'));
+  const fp = join(dir, 'frame.md');
+  writeFrame(fp, { goal: 'g', doneWhen: 'd', never: [] });
+  const rawFrame = readFileSync(fp, 'utf8');
+  const fm = rawFrame.match(/```yaml\n([\s\S]*?)\n```/);
+  assert.ok(fm);
+  const fdoc = parseDocument(fm![1]);
+  fdoc.set('windows', [{ id: 'always', start: '00:00', end: '23:59', depth: 'deep', days: ['all'] }]);
+  fdoc.set('quiet', []);
+  writeFileSync(fp, rawFrame.replace(fm![0], '```yaml\n' + fdoc.toString() + '\n```'));
+  const ledger = new Ledger(join(dir, 'l.jsonl'));
+  const bridgeFile = join(dir, 'bridge.jsonl');
+  const answersFile = join(dir, 'answers.jsonl');
+  writeFileSync(bridgeFile, '');
+  writeFileSync(answersFile, '');
+  const sourcesPath = join(dir, 'sources.yaml');
+  saveSources({
+    version: 1,
+    sources: {
+      'agent-bridge': {
+        enabled: true, consentAt: '2027-01-02T00:00:00.000Z', mode: 'read_only', paths: [bridgeFile],
+        adapter: 'jsonl', key: 'attentionId', fields: { summary: 'summary', status: 'status' }, reply: { path: answersFile },
+      },
+    },
+  }, sourcesPath);
+  const req: AttentionRequest = {
+    id: 'agent-bridge:m10-dom:pending', source: 'agent-bridge', summary: 'Hozo M10 choice DOM',
+    class: 'decide', priority: 2, kind: 'decision', sourceRef: { dispatchId: 'm10-dom', status: 'pending' },
+  };
+  const m10 = {
+    sufficiency: 'value_tradeoff' as const,
+    grounds: { analyzed: ['A and B analyzed'], impacts: ['impact assessed'], missing: [] },
+    paths: [
+      { label: 'Hozo 方案 A', impact: 'Impact A', grounds: ['Ground A'], recommended: true },
+      { label: 'Hozo 方案 B', impact: 'Impact B', grounds: ['Ground B'] },
+    ],
+    recommendation: '方案 A 被推荐，但由你决定。',
+    rationale: 'two reasonable paths',
+  };
+  const judge: JudgeSnapshot = {
+    class: 'decide', priority: 2, kind: 'decision',
+    v: { disagreement: 0.5, monitor: 0.2, option: 0.2, risk: 0.2 },
+    form: 'now', rationale: 'm10 DOM judge', intent: 'decision', m10,
+  };
+  ledger.append({ kind: 'request_received', at: '2027-01-02T00:00:00Z', request: req });
+  ledger.append({ kind: 'judge', at: '2027-01-02T00:00:01Z', requestId: req.id, judged: judge });
+  appendTestAllocation(ledger, req, {
+    requestIds: [req.id], revision: 1, form: 'now', decidedAt: '2027-01-02T00:00:01Z',
+    decision: { intent: 'decision', m10Mode: 'value_tradeoff', assessment: m10 },
+  });
+  const readyCfg = join(dir, 'ready-config.json');
+  writeFileSync(readyCfg, JSON.stringify({ model: { provider: 'deepseek', name: 'deepseek-flash', apiKey: 'sk-test-ready' } }));
+  const prevConfig = process.env.HOZO_CONFIG;
+  const prevDir = process.env.HOZO_ATTENTION_DIR;
+  process.env.HOZO_CONFIG = readyCfg;
+  process.env.HOZO_ATTENTION_DIR = dir;
+  invalidateModelStatusCache();
+  const ui = await startUiServer({ port: 0, ledgerPath: ledger.filePath, framePath: fp, sourcesPath, workspace: join(dir, 'ws'), token: 'm10-choice-token' });
+  const cardExpr = 'Array.from(document.querySelectorAll("#todayList .card")).find(function(c){return c.textContent.indexOf("Hozo M10 choice DOM")>=0})';
+  try {
+    await withRealDom(ui.url, async (ev) => {
+      await domWait(ev, '!!' + cardExpr, 'M10 choice card');
+      const info = await ev('(() => { var c=' + cardExpr + '; return { buttons: Array.from(c.querySelectorAll(".actions button")).map(function(b){return b.textContent}), note: c.querySelector(".bridge-choice-source") ? c.querySelector(".bridge-choice-source").textContent : "" }; })()');
+      assert.ok(info.buttons.includes('Hozo 方案 A'), 'A_hozo path label rendered: ' + info.buttons.join(','));
+      assert.ok(info.buttons.includes('Hozo 方案 B'));
+      assert.match(info.note, /Hozo 根据判断给出的路径/);
+      assert.match(info.note, /发起方确认前不视为已读/);
+      await ev('(function(){ var c=' + cardExpr + '; var b=Array.from(c.querySelectorAll(".actions button")).find(function(x){return x.textContent.indexOf("Hozo 方案 A")>=0}); b.click(); return true; })()');
+      await domWait(ev, '!!document.getElementById("notice") && !document.getElementById("notice").hidden && document.getElementById("notice").innerText.indexOf("已写入本地回复文件")>=0', 'M10 choice local-written notice', 15000);
+      await domWait(ev, '(function(){var r=Array.from(document.querySelectorAll("#closedList .qrow")).find(function(x){return x.textContent.indexOf("Hozo M10 choice DOM")>=0}); return !!r && r.textContent.indexOf("已选择")>=0 && r.textContent.indexOf("Hozo 方案 A")>=0 && r.textContent.indexOf("已写入本地回复文件（发起方未确认）")>=0;})()', 'closed M10 choice row with selected label', 15000);
+    });
+    const answers = readFileSync(answersFile, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.equal(answers.length, 1);
+    assert.equal(answers[0].requestId, req.id);
+    assert.equal(answers[0].label, 'Hozo 方案 A');
+    assert.equal(answers[0].optionSource, 'hozo.m10');
+    assert.equal(answers[0].recommended, true);
+    const resolution = ledger.all().find((e): e is Extract<LedgerEvent, { kind: 'resolution' }> => e.kind === 'resolution' && e.resolution.requestId === req.id);
+    assert.equal(resolution?.resolution.verbLabel, 'Hozo 方案 A');
+    assert.equal(resolution?.resolution.status, 'submitted');
+  } finally {
+    await ui.close();
+    if (prevConfig === undefined) delete process.env.HOZO_CONFIG; else process.env.HOZO_CONFIG = prevConfig;
+    if (prevDir === undefined) delete process.env.HOZO_ATTENTION_DIR; else process.env.HOZO_ATTENTION_DIR = prevDir;
+    invalidateModelStatusCache();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 test('P3 real DOM: pending approval quick-grant needs explicit confirmation, is bilingual, writes one narrow grant and revokes per item under Autonomy', { skip: domChrome ? false : 'Chrome/Edge not installed' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hozo-ui-quickgrant-dom-'));
   const fp = join(dir, 'frame.md');

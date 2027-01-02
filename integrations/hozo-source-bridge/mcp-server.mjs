@@ -58,7 +58,8 @@ const REQUEST_TOOL = {
     'anything, cannot intercept or replace the host\'s native approval UI, and does not create a source',
     'receipt. Hozo may judge, prioritize, hold or ignore the request under its own Frame and budget.',
     'Optional choices are returned ONLY when the Hozo source has an explicit local reply file configured',
-    'and the Owner explicitly clicks one; use hozo_wait_for_decision for that. Do not pass secrets, tokens,',
+    'and the Owner explicitly clicks one. If you omit options, Hozo may still offer and return its own A_hozo M10',
+    'value paths on a reply-capable source; use hozo_wait_for_decision for either kind. Do not pass secrets, tokens,',
     'credentials, raw tool arguments or private transcripts; summary is plain text limited to ' + MAX_SUMMARY_CHARS + ' characters.',
     'This server process also enforces a small per-minute accepted-submission limit (default 10, configurable via HOZO_SOURCE_BRIDGE_MAX_PER_MINUTE).'
   ].join(' '),
@@ -70,7 +71,7 @@ const REQUEST_TOOL = {
       options: {
         type: 'array',
         maxItems: 6,
-        description: 'Optional explicit choices. Hozo shows buttons only when that source has a reply file configured and the Owner is looking at the card. Each choice has a label and optional stable id/description; ids default to o1..o6.',
+        description: 'Optional explicit choices. Hozo shows buttons only when that source has a reply file configured and the Owner is looking at the card. If omitted, Hozo may generate its own A_hozo value paths (returned with optionSource=hozo.m10). Each choice has a label and optional stable id/description; ids default to o1..o6.',
         items: {
           type: 'object',
           properties: {
@@ -91,7 +92,7 @@ const REQUEST_TOOL = {
 const WAIT_TOOL = {
   name: 'hozo_wait_for_decision',
   description: [
-    'Wait for an explicit Owner choice that Hozo appended to the configured local reply file for a previously submitted attentionId.',
+    'Wait for an explicit Owner choice that Hozo appended to the configured local reply file for a previously submitted attentionId (source-supplied options or, when none were supplied, A_hozo value paths with optionSource=hozo.m10).',
     'This only works when the Hozo source is configured with reply.path and the Owner clicks one of the offered options.',
     'Requires this server to be started with --answers <path> or HOZO_SOURCE_BRIDGE_ANSWERS.',
     'A timeout means no answer yet (the request may be pending, deferred or ignored by Hozo), never rejection;',
@@ -156,7 +157,7 @@ async function handleCall(params) {
               file: submitted.file,
               options: submitted.event.options ?? null,
               decision: null,
-              note: 'Appended to the configured Hozo custom-source JSONL file. Hozo ingests it on a later poll under its own Frame and budget. This call does not return a user decision and does not authorize any action; continue without assuming an answer. If the source has a reply file configured and options were supplied, use hozo_wait_for_decision to read an explicit Owner choice.'
+              note: 'Appended to the configured Hozo custom-source JSONL file. Hozo ingests it on a later poll under its own Frame and budget. This call does not return a user decision and does not authorize any action; continue without assuming an answer. If the source has a reply file configured and the Owner chooses an offered option (your options or Hozo-generated value paths), use hozo_wait_for_decision to read that explicit choice.'
             }, null, 2)
           }]
         }
@@ -190,7 +191,7 @@ async function handleCall(params) {
             decision: waited.answered ? waited.answer : null,
             ...waited,
             note: waited.answered
-              ? 'An explicit Owner choice was written to the local reply file. It is a local record, not a general approval or verified source receipt; act only on what the request authorized.'
+              ? 'An explicit Owner choice was written to the local reply file (answer.optionSource says whether it came from your options or Hozo-generated value paths). It is a local record, not a general approval or verified source receipt; act only on what the request authorized.'
               : waited.note
           }, null, 2)
         }]

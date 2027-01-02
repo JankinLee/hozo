@@ -4,8 +4,8 @@ import { existsSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Ledger } from '../infrastructure/ledger.js';
-import { saveSources, type SourceConfig } from '../infrastructure/sources.js';
-import type { Allocation, AttentionRequest, Frame, LedgerEvent } from '../core/types.js';
+import { loadSources, saveSources, type SourceConfig } from '../infrastructure/sources.js';
+import type { Allocation, AttentionRequest, Frame, JudgeSnapshot, LedgerEvent } from '../core/types.js';
 import { attachDistinction } from '../core/distinction.js';
 import { attachBridgeChoiceToDueItems, withBridgeChoiceViews } from '../transport/ui-read-model.js';
 import {
@@ -16,6 +16,7 @@ import {
   resolveBridgeChoice,
 } from './bridge-choice.js';
 import { sweepSubmittedResolutions } from './resolution-receipts.js';
+import { pullSource } from './pull.js';
 
 const SRC = 'agent-decisions';
 const REQUEST_ID = 'agent-decisions:choice-1:pending';
@@ -51,8 +52,34 @@ const TEST_FRAME: Frame = {
   budget: { deepPerDay: 6, glancePerDay: 20, interruptionsPerHour: 3 },
   priorityRules: [], raw: {},
 };
+const M10_JUDGE: JudgeSnapshot = {
+  class: 'decide', priority: 2, kind: 'decision',
+  v: { disagreement: 0.5, monitor: 0.2, option: 0.2, risk: 0.2 },
+  form: 'now', rationale: 'M10 value-tradeoff fixture', intent: 'decision',
+  m10: {
+    sufficiency: 'value_tradeoff',
+    grounds: { analyzed: ['path A and path B analyzed'], impacts: ['impact A and impact B assessed'], missing: [] },
+    paths: [
+      { label: 'Path A', impact: 'Impact A', grounds: ['Ground A'], recommended: true },
+      { label: 'Path B', impact: 'Impact B', grounds: ['Ground B'] },
+    ],
+    recommendation: 'Path A is recommended; the user still decides.',
+    rationale: 'two reasonable value paths',
+  },
+};
+const M10_JUDGE_REVISED: JudgeSnapshot = {
+  ...M10_JUDGE,
+  m10: {
+    ...M10_JUDGE.m10!,
+    paths: [
+      { label: 'Path C', impact: 'Impact C', grounds: ['Ground C'], recommended: true },
+      { label: 'Path D', impact: 'Impact D', grounds: ['Ground D'] },
+    ],
+    recommendation: 'Path C is recommended; the user still decides.',
+  },
+};
 
-function fixture(t: { after: (fn: () => void) => void }, sourceOverrides: Partial<SourceConfig> = {}, withDelivery = true) {
+function fixture(t: { after: (fn: () => void) => void }, sourceOverrides: Partial<SourceConfig> = {}, withDelivery = true, requestOverrides: Partial<AttentionRequest> = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'hozo-bridge-choice-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const ledger = new Ledger(join(dir, 'ledger.jsonl'));
@@ -77,13 +104,14 @@ function fixture(t: { after: (fn: () => void) => void }, sourceOverrides: Partia
       },
     },
   }, sourcesPath);
-  ledger.append({ kind: 'request_received', at: '2027-01-02T10:00:00.000Z', request: REQUEST });
+  const request: AttentionRequest = { ...REQUEST, ...requestOverrides };
+  ledger.append({ kind: 'request_received', at: '2027-01-02T10:00:00.000Z', request });
   const allocation: Allocation = { ...ALLOCATION };
-  const distinction = attachDistinction(REQUEST, TEST_FRAME, allocation);
+  const distinction = attachDistinction(request, TEST_FRAME, allocation);
   ledger.append({ kind: 'allocation', at: allocation.decidedAt, allocation });
   ledger.append({ kind: 'distinction', at: allocation.decidedAt, distinction });
   if (withDelivery) ledger.append({ kind: 'delivery', at: '2027-01-02T10:00:02.000Z', requestId: REQUEST_ID, form: 'now', windowArrival: true });
-  return { dir, ledger, readPath, replyPath, sourcesPath };
+  return { dir, ledger, readPath, replyPath, sourcesPath, request };
 }
 
 test('bridge choice: due view exposes source options and resolution writes an explicit local answer without touching the read file', (t) => {
@@ -126,6 +154,63 @@ test('bridge choice: due view exposes source options and resolution writes an ex
   assert.equal(events.filter(e => e.kind === 'acted').length, 1);
   assert.equal(readFileSync(f.readPath, 'utf8'), '', 'source read file stays untouched');
   assert.equal(bridgeChoiceViewMap(f.ledger, f.sourcesPath).has(REQUEST_ID), false, 'answered request no longer shows choice buttons');
+});
+
+test('bridge choice: A_hozo M10 paths become returnable choices when the source supplied none', (t) => {
+  const f = fixture(t, {}, true, { options: undefined });
+  f.ledger.append({ kind: 'judge', at: '2027-01-02T10:00:01.500Z', requestId: REQUEST_ID, judged: M10_JUDGE });
+  const view = bridgeChoiceViewMap(f.ledger, f.sourcesPath).get(REQUEST_ID);
+  assert.equal(view?.capability, BRIDGE_CHOICE_CAPABILITY);
+  assert.equal(view?.origin, 'hozo.m10');
+  assert.deepEqual(view?.options.map(o => o.label), ['Path A', 'Path B']);
+  assert.equal(view?.options[0].recommended, true);
+  assert.equal(view?.options[0].description, 'Impact A');
+  const first = view!.options[0];
+  const result = resolveBridgeChoice({ ledger: f.ledger, sourcesPath: f.sourcesPath, requestId: REQUEST_ID, frame: TEST_FRAME, verb: first.verb });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.answer.optionSource, 'hozo.m10');
+    assert.equal(result.answer.optionId, first.verb);
+    assert.equal(result.answer.label, 'Path A');
+    assert.equal(result.answer.description, 'Impact A');
+    assert.equal(result.answer.recommended, true);
+  }
+  const answerLine = JSON.parse(readFileSync(f.replyPath, 'utf8').trim().split(/\r?\n/)[0]) as Record<string, unknown>;
+  assert.equal(answerLine.optionSource, 'hozo.m10');
+  assert.equal(answerLine.optionId, first.verb);
+  assert.equal(answerLine.label, 'Path A');
+  assert.equal(answerLine.recommended, true);
+  const resolution = f.ledger.all().find((e): e is Extract<LedgerEvent, { kind: 'resolution' }> => e.kind === 'resolution' && e.resolution.requestId === REQUEST_ID);
+  assert.equal(resolution?.resolution.verbLabel, 'Path A');
+  assert.equal(resolution?.resolution.status, 'submitted');
+  // A later rejudge must not make an idempotent retry with the already-recorded choice fail.
+  f.ledger.append({ kind: 'judge', at: '2027-01-02T10:05:00.000Z', requestId: REQUEST_ID, judged: M10_JUDGE_REVISED });
+  const again = resolveBridgeChoice({ ledger: f.ledger, sourcesPath: f.sourcesPath, requestId: REQUEST_ID, frame: TEST_FRAME, verb: first.verb });
+  assert.equal(again.ok, true);
+  if (again.ok) {
+    assert.equal(again.idempotent, true);
+    assert.equal(again.answer.label, 'Path A');
+  }
+  assert.equal(readFileSync(f.replyPath, 'utf8').trim().split(/\r?\n/).length, 1);
+  assert.equal(f.ledger.all().filter(e => e.kind === 'resolution' && e.resolution.requestId === REQUEST_ID).length, 1);
+});
+
+test('bridge choice: explicit source options take precedence over Hozo-generated M10 paths', (t) => {
+  const f = fixture(t);
+  f.ledger.append({ kind: 'judge', at: '2027-01-02T10:00:01.500Z', requestId: REQUEST_ID, judged: M10_JUDGE });
+  const view = bridgeChoiceViewMap(f.ledger, f.sourcesPath).get(REQUEST_ID);
+  assert.equal(view?.origin, 'source');
+  assert.deepEqual(view?.options.map(o => o.verb), ['a', 'b']);
+});
+
+test('bridge choice: reply-capable generic sources stay unmerged even when the source supplied no options', (t) => {
+  const f = fixture(t, {}, true, { options: undefined });
+  writeFileSync(f.readPath, JSON.stringify({ attentionId: 'choice-1', status: 'pending', summary: 'Choose a path' }) + '\n');
+  const cfg = loadSources(f.sourcesPath).sources[SRC];
+  const pulled = pullSource(SRC, cfg, {}, { backfill: true });
+  assert.equal(pulled.requests.length, 1);
+  assert.equal(pulled.requests[0].noMerge, true);
+  assert.equal(pulled.requests[0].options, undefined);
 });
 
 test('bridge choice: retry is idempotent and a different option conflicts without a second answer line', (t) => {

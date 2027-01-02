@@ -233,13 +233,15 @@ test('source bridge MCP server: initialize, tools/list, submit with options, exp
     assert.equal(waitingPayload.answered, false);
     assert.equal(waitingPayload.decision, null, 'no Owner choice means no decision');
     assert.match(waitingPayload.note, /not a rejection/i);
-    appendFileSync(answersFile, JSON.stringify({ schema: bridge.ANSWER_SCHEMA, answerId: 'a1', requestId: 'agent-bridge:mcp-test-1:pending', source: 'agent-bridge', sourceKey: 'mcp-test-1', optionId: 'approve', label: 'Approve', decidedAt: '2027-01-02T10:00:00.000Z' }) + '\n');
+    appendFileSync(answersFile, JSON.stringify({ schema: bridge.ANSWER_SCHEMA, answerId: 'a1', requestId: 'agent-bridge:mcp-test-1:pending', source: 'agent-bridge', sourceKey: 'mcp-test-1', optionId: 'approve', label: 'Approve', optionSource: 'hozo.m10', description: 'Impact A', recommended: true, decidedAt: '2027-01-02T10:00:00.000Z' }) + '\n');
     const answered = await request('tools/call', { name: 'hozo_wait_for_decision', arguments: { attentionId: 'mcp-test-1', timeoutSeconds: 0 } });
     assert.equal(answered.result.isError, undefined);
     const answeredPayload = JSON.parse(answered.result.content[0].text);
     assert.equal(answeredPayload.answered, true);
     assert.equal(answeredPayload.decision.optionId, 'approve');
     assert.equal(answeredPayload.decision.label, 'Approve');
+    assert.equal(answeredPayload.decision.optionSource, 'hozo.m10');
+    assert.equal(answeredPayload.decision.recommended, true);
     assert.match(answeredPayload.note, /not a general approval or verified source receipt/i);
     const extra = await request('tools/call', { name: 'hozo_request_attention', arguments: { summary: 'x', autoApprove: true } });
     assert.equal(extra.error, undefined);

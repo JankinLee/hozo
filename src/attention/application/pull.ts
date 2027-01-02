@@ -23,7 +23,7 @@ export function pullSource(id: string, src: SourceConfig, cursor: unknown, opts:
     return { requests: r.requests, cursor: r.cursor, warnings: r.warnings };
   }
   if (src.adapter) {
-    const cfg: GenericConfig = { adapter: src.adapter, key: src.key ?? 'id', fields: src.fields };
+    const cfg: GenericConfig = { adapter: src.adapter, key: src.key ?? 'id', fields: src.fields, ...(src.reply ? { noMerge: true } : {}) };
     const gc = (cursor as GenericCursor) ?? { items: {}, lines: {} };
     const r = src.adapter === 'json_array'
       ? readJsonArray(id, path, cfg, gc, { backfill: opts.backfill })

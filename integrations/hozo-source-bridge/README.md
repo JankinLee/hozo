@@ -1,13 +1,13 @@
 # hozo-source-bridge（本地原型）
 
-> 状态：**公开源码原型（GitHub `JankinLee/hozo`，`integrations/hozo-source-bridge/`）；npm 尚未发布，当前包版本 0.2.0**。除“提交注意力请求”外，0.2.0 增加了**可选的显式选择回复通道**：仅当 Hozo 来源配置了本地回复文件（`reply.path`）且 Owner 在 Hozo 卡片上点击某个选项时，Hozo 才把该选择追加写入回复文件；本桥的 `hozo_wait_for_decision` / CLI `wait` 读取它。已在临时隔离环境用真实 Hozo daemon（注入 judgeFn、未发真实模型请求、未使用 live 数据）验证：Sources UI 后端路由添加来源（含 `replyPath`）→ baseline → bridge 提交带 `options` 的请求 → request_received/Judge/allocation → `/api/inbox` 卡片出现 `bridge.choice` 选项 → `/api/resolution` 写入回复文件与本地 resolution（`submitted`，无来源回执）→ 重试幂等。选项按钮的显示、点击、本地写入与关闭文案已在真实 Chrome（无头）DOM 中验证（`src/attention/transport/ui.spec.ts`）；尚未通过 Sources UI 表单填写 Reply file 并点击添加来源（该字段由 `/api/sources/add` 测试覆盖），也尚未在外部 MCP 宿主接入验收。本桥不提供原生审批/执行能力，不拦截原生审批，不回写来源，也不接管 Hozo 的 Frame、判断、预算、窗口或回执。
+> 状态：**公开源码原型（GitHub `JankinLee/hozo`，`integrations/hozo-source-bridge/`）；npm 尚未发布，当前包版本 0.2.0**。除“提交注意力请求”外，0.2.0 增加了**可选的显式选择回复通道**：仅当 Hozo 来源配置了本地回复文件（`reply.path`）且 Owner 在 Hozo 卡片上点击某个选项时，Hozo 才把该选择追加写入回复文件；本桥的 `hozo_wait_for_decision` / CLI `wait` 读取它。选项可以由调用方通过 `options` 提供（来源选项优先）；调用方不提供时，Hozo 也可以把 A_hozo 生成的价值路径（M10）作为可选路径返回，并在答案中标记 `optionSource: "hozo.m10"`。已在临时隔离环境用真实 Hozo daemon（注入 judgeFn、未发真实模型请求、未使用 live 数据）验证：Sources UI 后端路由添加来源（含 `replyPath`）→ baseline → bridge 提交带 `options` 的请求 → request_received/Judge/allocation → `/api/inbox` 卡片出现 `bridge.choice` 选项 → `/api/resolution` 写入回复文件与本地 resolution（`submitted`，无来源回执）→ 重试幂等。选项按钮的显示、点击、本地写入与关闭文案已在真实 Chrome（无头）DOM 中验证（`src/attention/transport/ui.spec.ts`）；尚未通过 Sources UI 表单填写 Reply file 并点击添加来源（该字段由 `/api/sources/add` 测试覆盖），也尚未在外部 MCP 宿主接入验收。本桥不提供原生审批/执行能力，不拦截原生审批，不回写来源，也不接管 Hozo 的 Frame、判断、预算、窗口或回执。
 
 ## 它是什么
 
 - 一个零依赖的本地 JSONL Source Bridge + stdio MCP Server，复用 Hozo **现有**的自定义 JSONL 来源（Sources → Add source，`adapter: jsonl`），不新增 Source 类型。
 - MCP 工具 `hozo_request_attention({ summary, id?, options? })` 把一条 `{ attentionId, status: "pending", summary, options? }` 记录追加到启动时指定的 JSONL 文件。Hozo 的 daemon 在下一次 tick 读取后，按正常流程进行 Judge / Prepare / 分配 / 预算与呈现。
-- 可选的 `options` 限 1–6 项，每项 `{ id?, label, description? }`（id 缺省为 `o1`…`o6`）。Hozo 只在该来源配置了本地回复文件并且卡片轮到 Owner 时，才把它显示为选择按钮；没有配置回复文件时，options 只作为请求数据留存，不能点击。
-- 显式选择：Owner 点击后，Hozo 将一行 `hozo.bridgeChoice.v1` 追加到来源配置的本地回复文件，并在 Hozo ledger 记录本地 resolution（`capability: bridge.choice`、`status: submitted`、无来源回执）与本地 `acted`。来源读取文件本身从不被修改。
+- 可选的 `options` 限 1–6 项，每项 `{ id?, label, description? }`（id 缺省为 `o1`…`o6`）。Hozo 只在该来源配置了本地回复文件并且卡片轮到 Owner 时，才把它显示为选择按钮；没有配置回复文件时，options 只作为请求数据留存，不能点击。没有提供 `options` 时，只要同一来源可回传，Hozo 也会把 Judge 的 `value_tradeoff` M10 路径（≥2 条）显示为按钮；两者都有时来源选项优先，不会混用。
+- 显式选择：Owner 点击后，Hozo 将一行 `hozo.bridgeChoice.v1` 追加到来源配置的本地回复文件，并在 Hozo ledger 记录本地 resolution（`capability: bridge.choice`、`status: submitted`、`verbLabel`、无来源回执）与本地 `acted`。来源读取文件本身从不被修改。答案可带 `optionSource`（`source` / `hozo.m10`）、`description`（选项说明或 M10 路径影响）和 `recommended`（仅推荐，不等于代决）。
 - MCP 工具 `hozo_wait_for_decision({ attentionId, timeoutSeconds? })` / CLI `wait` 只读取该本地回复文件；必须用 `--answers <path>` 或 `HOZO_SOURCE_BRIDGE_ANSWERS` 指定与 Hozo `reply.path` 相同的文件。超时只表示“目前没有答案”，不是拒绝、批准或回执。
 - `summary` 限 400 字符（与 Hozo 通用源显示预览上限一致），空白折叠为单行；不要传入 token、凭据、原始工具参数、私人转录或大段代码。
 - 文件路径在启动 MCP Server 时确定（`--file` 或 `HOZO_SOURCE_BRIDGE_FILE`；回复文件用 `--answers` 或 `HOZO_SOURCE_BRIDGE_ANSWERS`），MCP 调用方不能通过工具参数改写路径。
@@ -37,7 +37,7 @@ Hozo 的通用 JSONL 来源在首次扫描时会把已有行当作 baseline 跳�
    - `key`: `attentionId`
    - `summary`: `summary`；`status`: `status`
    - `backfill`: **不要勾选**
-   - 可选 `reply.path`: `<answers-file>`（Sources 表单里的 **Reply file (optional)**；必须是绝对路径、普通文件目标，不能是符号链接；不能通过大小写/符号链接/硬链接别名指向任一来源读取文件，也不能位于任一来源读取目录内；各来源回复路径必须唯一）。只有配置后，来源提供的 `options` 才会在 Hozo 中变成可点击选择。
+   - 可选 `reply.path`: `<answers-file>`（Sources 表单里的 **Reply file (optional)**；必须是绝对路径、普通文件目标，不能是符号链接；不能通过大小写/符号链接/硬链接别名指向任一来源读取文件，也不能位于任一来源读取目录内；各来源回复路径必须唯一）。只有配置后，来源提供的 `options` 或 Hozo 生成的 M10 路径才会在到期卡片上变成可点击选择。
    - 启用该来源，等待 daemon 至少完成一次轮询（空文件 → 无新请求）。
 3. 在 MCP 宿主中配置本服务器；启用显式选择时同时传 `--answers`：
    ```json
@@ -55,7 +55,7 @@ Hozo 的通用 JSONL 来源在首次扫描时会把已有行当作 baseline 跳�
    ```json
    {"attentionId":"bridge-abc123","status":"pending","summary":"需要你选择发布路径。","options":[{"id":"adopt","label":"采纳方案 1"},{"id":"hold","label":"暂缓"}]}
    ```
-   Hozo 下一次轮询会将其作为自定义来源（来源 id 可自行命名）的请求处理。只有来源配置了 `reply.path` 且卡片轮到 Owner 时才显示选项按钮；未到期的请求即使直接调用 `/api/resolution` 也会被拒绝（`not_due`，已有答案的重试/修复除外）。
+   Hozo 下一次轮询会将其作为自定义来源（来源 id 可自行命名）的请求处理。只有来源配置了 `reply.path` 且卡片轮到 Owner 时才显示选项按钮；未到期的请求即使直接调用 `/api/resolution` 也会被拒绝（`not_due`，已有答案的重试/修复除外）。不传 `options` 也可以提交：Hozo 若判断为 `value_tradeoff`，会把 M10 路径作为可回传的选项。
 5. 需要答案时调用 `hozo_wait_for_decision({ attentionId: "bridge-abc123", timeoutSeconds: 60 })`（或 CLI `wait`）。只有 Owner 在 Hozo 点击某个选项后，答案才会出现。
 
 ## 显式选择与等待的语义
@@ -63,10 +63,10 @@ Hozo 的通用 JSONL 来源在首次扫描时会把已有行当作 baseline 跳�
 Owner 在 Hozo 卡片点击某个选项后，Hozo 写入回复文件的一行示例：
 
 ```json
-{"schema":"hozo.bridgeChoice.v1","answerId":"bridge-answer-…","requestId":"agent-bridge:bridge-abc123:pending","source":"agent-bridge","sourceKey":"bridge-abc123","optionId":"adopt","label":"采纳方案 1","decidedAt":"2027-01-02T10:00:00.000Z"}
+{"schema":"hozo.bridgeChoice.v1","answerId":"bridge-answer-…","requestId":"agent-bridge:bridge-abc123:pending","source":"agent-bridge","sourceKey":"bridge-abc123","optionId":"adopt","label":"采纳方案 1","optionSource":"source","description":"可选说明","decidedAt":"2027-01-02T10:00:00.000Z"}
 ```
 
-- 用 `sourceKey`（即提交时的 `attentionId`，不依赖 Hozo 来源 id）或 `requestId` 关联；`optionId` 是提交时 `options[].id`，`label` 是当时显示的选项文字。
+- 用 `sourceKey`（即提交时的 `attentionId`，不依赖 Hozo 来源 id）或 `requestId` 关联；`optionId` 是提交时 `options[].id`（或 Hozo M10 路径的内容寻址 id），`label` 是当时显示/返回的选项文字。若 `optionSource` 为 `hozo.m10`，表示这是 Hozo 在来源未提供 options 时生成的价值路径；`description` 是路径影响，`recommended` 只是推荐，仍由 Owner 确认。路径被重新判断替换后，旧 id 的新点击会 fail closed；已记录答案的幂等重试仍可成功。
 - Hozo 侧不会改动来源读取文件；卡片选择只处理一次，同一请求重试同一选项是幂等的，换选项会被拒绝。等待工具不会因为超时返回成功或拒绝。
 - 本地记录没有来源回执：Hozo UI 会显示“已写入回复文件（发起方未确认）”。若调用方需要确认、审批执行或来源回执，请走对应来源的原生能力。
 - 选择与 Hozo 普通「收下」共用投放预算门槛：若卡片尚无 delivery 且预算不足，Hozo 会要求 Owner 明确确认覆盖，并在 ledger 记 `override: true` 的 delivery/acted；已有 delivery 不重复计入。
@@ -99,7 +99,7 @@ node --import ./scripts/test-clock.mjs --import tsx --test --test-concurrency=1 
 
 测试覆盖（8 项）：包元数据；空文件 baseline 后追加由现有 `readJsonlSourceFile` 读出一条约请求；输入校验；CLI init/submit 与新增的 options/wait；stdio MCP 的 initialize、tools/list、tools/call（含 options 与 `hozo_wait_for_decision`）、未知工具/参数错误及**进程内速率上限**；**真实 `startAttentionDaemon` 临时隔离测试**（Sources API 添加来源 → baseline → 轮询 → 注入 judgeFn → allocation → `/api/status.sources`）；以及**显式选择端到端隔离测试**（来源带 `replyPath` → 带 options 的请求 → `/api/inbox` 出现 `bridge.choice` 且只在到期卡片上 → `/api/resolution` 写回复文件 → ledger 本地 `submitted` 无回执 → 重试幂等 → 读取文件未改）。不调用真实模型、不触碰 live 数据；测试使用临时目录并清理。
 
-Hozo 侧的核心逻辑另有单元测试：`src/attention/application/bridge-choice.spec.ts`（校验、幂等、路径别名/符号链接/目录包含、到期写入、预算形式与审计、账本批量失败修复、不制造 ack 超时等）、`src/attention/adapters/sources/generic.spec.ts`（options 映射与完整性）、`src/attention/infrastructure/sources.spec.ts`（回复路径冲突与清理）和 `src/attention/core/source-options.spec.ts`；`src/attention/transport/ui.spec.ts` 中另有真实 Chrome（无头）DOM 测试，验证选项主卡片/提示、点击后通知、写入回复文件、关闭记录文案「已选择 · 采纳方案 1 · 已写入本地回复文件（发起方未确认）」以及来源读取文件未改。
+Hozo 侧的核心逻辑另有单元测试：`src/attention/application/bridge-choice.spec.ts`（来源选项与 A_hozo M10 路径回退/优先级、M10 答案元数据与幂等重试、路径别名/符号链接/目录包含、到期写入、预算形式与审计、账本批量失败修复、不制造 ack 超时等）、`src/attention/adapters/sources/generic.spec.ts`（options 映射与完整性）、`src/attention/infrastructure/sources.spec.ts`（回复路径冲突与清理）和 `src/attention/core/source-options.spec.ts`；`src/attention/transport/ui.spec.ts` 中另有真实 Chrome（无头）DOM 测试，验证来源选项主卡片/提示、点击后通知与关闭记录文案、预算覆盖确认、以及来源未提供 options 时 A_hozo M10 路径按钮/「Hozo 根据判断给出的路径」提示与 optionSource 答案。
 
 ## 未验证 / 待办
 

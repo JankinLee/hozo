@@ -9,6 +9,8 @@ export interface GenericConfig {
   adapter: GenericAdapter;
   key: string;
   fields?: { summary?: string; status?: string; kind?: string; options?: string };
+  /** Reply-capable sources keep each request addressable (no merge). */
+  noMerge?: boolean;
 }
 
 export interface GenericCursor {
@@ -66,7 +68,7 @@ function toRequest(sourceId: string, item: Record<string, unknown>, cfg: Generic
     provenance: 'agent_output',
     sourceRef,
     ...(options ? { options } : {}),
-    ...(options ? { noMerge: true } : {}),
+    ...(options || cfg.noMerge === true ? { noMerge: true } : {}),
   };
 }
 

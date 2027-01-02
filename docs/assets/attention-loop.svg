@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 700" width="1240" height="700" role="img" aria-labelledby="title desc" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif">
+  <title id="title">The Hozo attention loop</title>
+  <desc id="desc">Hozo is your attention entry for agents: Source → Hozo → you (only when it matters) → Source Local-only acknowledgment is not a decision return.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1e2030" flood-opacity="0.07"/></filter>
+  </defs>
+  <rect width="1240" height="700" rx="22" fill="#f7f8fc"/>
+  <rect x="1" y="1" width="1238" height="698" rx="22" fill="none" stroke="#e3e6f0"/>
+  <text x="48" y="56" font-size="30" font-weight="700" fill="#1e2030">The Hozo attention loop</text>
+  <text x="48" y="86" font-size="15" fill="#62657a">Hozo is your attention entry for agents: Source → Hozo → you (only when it matters) → Source</text>
+  <rect x="980" y="34" width="210" height="34" rx="17" fill="#edf0fc" stroke="#cbd4f6"/>
+  <text x="1085" y="56" text-anchor="middle" font-size="12.5" fill="#3347bb" font-weight="600">local-first · no telemetry</text>
+
+  <!-- Source -->
+  <g filter="url(#shadow)">
+    <rect x="64" y="140" width="250" height="150" rx="16" fill="#ffffff" stroke="#cbd4f6" stroke-width="1.5"/>
+    <text x="84" y="172" font-size="20" font-weight="700" fill="#1e2030">Source / agent</text>
+    <text x="84" y="202" font-size="13.5" fill="#3d4054" font-weight="400">question + context</text>
+  <text x="84" y="224" font-size="13.5" fill="#3d4054" font-weight="400">optional structured options</text>
+  <text x="84" y="246" font-size="13.5" fill="#3d4054" font-weight="400">native source or Source Bridge</text>
+  </g>
+
+  <!-- Hozo -->
+  <g filter="url(#shadow)">
+    <rect x="370" y="118" width="450" height="210" rx="18" fill="#edf0fc" stroke="#9fb0f2" stroke-width="2"/>
+    <text x="394" y="152" font-size="22" font-weight="700" fill="#1e2030">Hozo · A_hozo</text>
+    <text x="394" y="184" font-size="14" fill="#1e2030" font-weight="400">Judge → Prepare → allocation</text>
+  <text x="394" y="209" font-size="14" fill="#1e2030" font-weight="400">your Frame · windows · budget · autonomy</text>
+  <text x="394" y="234" font-size="14" fill="#1e2030" font-weight="400">if not worth you: absorb · defer · return</text>
+  <text x="394" y="259" font-size="14" fill="#1e2030" font-weight="400">if worth you: prepare context, options, recommendation</text>
+  </g>
+
+  <!-- Decision -->
+  <g filter="url(#shadow)">
+    <rect x="880" y="146" width="300" height="110" rx="16" fill="#fff5d6" stroke="#e8c55a" stroke-width="1.8"/>
+    <text x="902" y="178" font-size="18.5" font-weight="700" fill="#1e2030">Worth your attention?</text>
+    <text x="902" y="206" font-size="13.5" fill="#3d4054" font-weight="400">A_hozo judges</text>
+  </g>
+
+  <!-- User decides -->
+  <g filter="url(#shadow)">
+    <rect x="880" y="316" width="300" height="150" rx="16" fill="#e8f6ee" stroke="#9bd4b2" stroke-width="1.8"/>
+    <text x="902" y="348" font-size="19" font-weight="700" fill="#1e2030">You decide</text>
+    <text x="902" y="376" font-size="13.5" fill="#3d4054" font-weight="400">explicit choice among offered paths</text>
+  <text x="902" y="398" font-size="13.5" fill="#3d4054" font-weight="400">source options, or A_hozo M10 paths</text>
+  <text x="902" y="420" font-size="13.5" fill="#3d4054" font-weight="400">never implied by “acknowledge locally”</text>
+  </g>
+
+  <!-- Hozo handles autonomously -->
+  <g filter="url(#shadow)">
+    <rect x="370" y="380" width="450" height="120" rx="16" fill="#f1f2f7" stroke="#d3d6e2" stroke-width="1.5"/>
+    <text x="394" y="412" font-size="19" font-weight="700" fill="#1e2030">Hozo handles under your Frame</text>
+    <text x="394" y="440" font-size="13.5" fill="#3d4054" font-weight="400">no interruption; bounded autonomy only</text>
+  <text x="394" y="462" font-size="13.5" fill="#3d4054" font-weight="400">absorb · defer · return with honest status</text>
+  </g>
+
+  <!-- Return bar -->
+  <g filter="url(#shadow)">
+    <rect x="64" y="560" width="1116" height="78" rx="16" fill="#edf0fc" stroke="#bfcbf4" stroke-width="1.5"/>
+    <text x="90" y="590" font-size="17.5" font-weight="700" fill="#1e2030">Return to the source</text>
+    <text x="90" y="613" font-size="12.5" fill="#1e2030" font-weight="400">native source action (Claude Code · DSH · Codex)   •   Source Bridge: local reply file + CLI/MCP wait</text>
+  <text x="90" y="632" font-size="12.5" fill="#1e2030" font-weight="400">answer record with optionSource · source receipt or honest unconfirmed — never fabricated success</text>
+  </g>
+
+  <!-- Arrows -->
+  <path d="M314,215 H364" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M820,205 H874" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M1030,256 V310" fill="none" stroke="#17794b" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <text x="1040" y="288" font-size="12.5" fill="#17794b" font-weight="600">worth it</text>
+  <path d="M595,328 V374" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="605" y="356" font-size="12.5" fill="#62657a" font-weight="600">not worth interrupting you</text>
+  <path d="M1030,466 V554" fill="none" stroke="#17794b" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <path d="M595,500 V554" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M64,599 H28 V215 H58" fill="none" stroke="#3f56d6" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <text x="18" y="410" font-size="12" fill="#3f56d6" font-weight="600" transform="rotate(-90 18 410)">return</text>
+  <text x="64" y="676" font-size="12.5" fill="#62657a">A local-only acknowledgment is not a decision return.  See docs/DECISION-LOOP.md for channels and current gaps.</text>
+</svg>
